@@ -19,6 +19,7 @@ from ml_studio.app.metric_color import metric_color
 from ml_studio.app.theme import ThemeMode
 from ml_studio.gui.layout_utils import configure_table_header
 from ml_studio.gui.pages.base_page import BasePage
+from ml_studio.gui.pages import models_actions as ma
 from ml_studio.gui.widgets.card import Card
 from ml_studio.gui.widgets.empty_state import EmptyState
 from ml_studio.gui.widgets.search_bar import SearchBar
@@ -95,7 +96,21 @@ class ModelsPage(BasePage):
         self._btn_compare = QPushButton("Compare")
         self._btn_predict = QPushButton("Predict")
         self._btn_export = QPushButton("Export")
-        for btn in (self._btn_view, self._btn_compare, self._btn_predict, self._btn_export):
+        self._btn_rename = QPushButton("Rename")
+        self._btn_notes = QPushButton("Notes/Tags")
+        self._btn_delete = QPushButton("Delete")
+        self._btn_prod = QPushButton("Mark production")
+        self._action_btns = (
+            self._btn_view,
+            self._btn_compare,
+            self._btn_predict,
+            self._btn_export,
+            self._btn_rename,
+            self._btn_notes,
+            self._btn_delete,
+            self._btn_prod,
+        )
+        for btn in self._action_btns:
             btn.setObjectName("GhostButton")
             btn.setEnabled(False)
             self._detail_actions.addWidget(btn)
@@ -104,6 +119,10 @@ class ModelsPage(BasePage):
         self._btn_compare.clicked.connect(self._action_compare)
         self._btn_predict.clicked.connect(self._action_predict)
         self._btn_export.clicked.connect(self._action_export)
+        self._btn_rename.clicked.connect(self._action_rename)
+        self._btn_notes.clicked.connect(self._action_notes)
+        self._btn_delete.clicked.connect(self._action_delete)
+        self._btn_prod.clicked.connect(self._action_production)
         self._detail.add_widget(self._selection_badge)
         self._detail.add_widget(self._detail_title)
         self._verdict_banner = VerdictBanner()
@@ -165,7 +184,7 @@ class ModelsPage(BasePage):
                     __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(color)
                 )
             self._table.setItem(i, 3, score_item)
-            self._table.setItem(i, 4, QTableWidgetItem(model.dataset_id or "—"))
+            self._table.setItem(i, 4, QTableWidgetItem(ma.dataset_label(model)))
             self._table.setItem(
                 i, 5, QTableWidgetItem(model.training_timestamp.strftime("%Y-%m-%d"))
             )
@@ -196,7 +215,7 @@ class ModelsPage(BasePage):
         self._detail_meta.setText("Click a row in the table to select a model.")
         self._verdict_banner.clear()
         self._selection_badge.hide()
-        for btn in (self._btn_view, self._btn_compare, self._btn_predict, self._btn_export):
+        for btn in self._action_btns:
             btn.setEnabled(False)
 
     def _show_detail(self) -> None:
@@ -229,145 +248,47 @@ class ModelsPage(BasePage):
         )
         verdict = (self._selected_model.metrics or {}).get("verdict")
         self._verdict_banner.set_verdict(verdict)
-        self._btn_view.setEnabled(True)
-        self._btn_predict.setEnabled(True)
-        self._btn_export.setEnabled(True)
+        for btn in self._action_btns:
+            btn.setEnabled(True)
         self._btn_compare.setEnabled(n >= 1)
 
-    def _action_view(self) -> None:
-        if not getattr(self, "_selected_model", None):
+    def _action_rename(self) -> None:
+        if not getattr(self, "_selected_model", None) or not self._registry:
             return
-        from PyQt6.QtWidgets import QDialog, QVBoxLayout, QTextEdit, QPushButton
-        import json
-        
-        d = QDialog(self)
-        d.setWindowTitle(f"Model Details - {self._selected_model.name}")
-        d.resize(500, 400)
-        
-        layout = QVBoxLayout(d)
-        txt = QTextEdit()
-        txt.setReadOnly(True)
-        txt.setText(json.dumps(self._selected_model.to_dict(), indent=2))
-        layout.addWidget(txt)
-        
-        btn = QPushButton("Close")
-        btn.clicked.connect(d.accept)
-        layout.addWidget(btn)
-        
-        d.exec()
+        if ma.rename_model(self, self._registry, self._selected_model):
+            self.refresh(self._registry)
+
+    def _action_notes(self) -> None:
+        if not getattr(self, "_selected_model", None) or not self._registry:
+            return
+        if ma.edit_notes_tags(self, self._registry, self._selected_model):
+            self.refresh(self._registry)
+
+    def _action_delete(self) -> None:
+        if not getattr(self, "_selected_model", None) or not self._registry:
+            return
+        if ma.delete_model(self, self._registry, self._selected_model):
+            self.refresh(self._registry)
+
+    def _action_production(self) -> None:
+        if not getattr(self, "_selected_model", None) or not self._registry:
+            return
+        if ma.mark_production(self, self._registry, self._selected_model):
+            self.refresh(self._registry)
+
+    def _action_view(self) -> None:
+        if getattr(self, "_selected_model", None):
+            ma.view_model_json(self, self._selected_model)
 
     def _action_compare(self) -> None:
         rows = self._table.selectionModel().selectedRows()
-        if len(rows) < 2:
-            from PyQt6.QtWidgets import QMessageBox
-            QMessageBox.warning(self, "Compare Models", "Please select at least two models to compare (use Ctrl+Click).")
-            return
-            
-        selected_models = [self._filtered_models[row.row()] for row in rows]
-        
-        from PyQt6.QtWidgets import QDialog, QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QPushButton
-        
-        d = QDialog(self)
-        d.setWindowTitle("Compare Models")
-        d.resize(800, 600)
-        
-        layout = QVBoxLayout(d)
-        table = QTableWidget()
-        table.setColumnCount(len(selected_models) + 1)
-        headers = ["Metric/Hyperparameter"] + [m.name for m in selected_models]
-        table.setHorizontalHeaderLabels(headers)
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        
-        metrics_keys = set()
-        hp_keys = set()
-        for m in selected_models:
-            metrics_keys.update(m.metrics.keys())
-            hp_keys.update(m.hyperparameters.keys())
-            
-        metrics_keys = sorted(list(metrics_keys))
-        hp_keys = sorted(list(hp_keys))
-        
-        table.setRowCount(len(metrics_keys) + len(hp_keys) + 2)
-        
-        row_idx = 0
-        table.setItem(row_idx, 0, QTableWidgetItem("--- METRICS ---"))
-        row_idx += 1
-        for key in metrics_keys:
-            table.setItem(row_idx, 0, QTableWidgetItem(key))
-            for col_idx, m in enumerate(selected_models):
-                val = m.metrics.get(key, "N/A")
-                if isinstance(val, float): val = f"{val:.4f}"
-                table.setItem(row_idx, col_idx + 1, QTableWidgetItem(str(val)))
-            row_idx += 1
-            
-        table.setItem(row_idx, 0, QTableWidgetItem("--- HYPERPARAMETERS ---"))
-        row_idx += 1
-        for key in hp_keys:
-            table.setItem(row_idx, 0, QTableWidgetItem(key))
-            for col_idx, m in enumerate(selected_models):
-                val = m.hyperparameters.get(key, "N/A")
-                table.setItem(row_idx, col_idx + 1, QTableWidgetItem(str(val)))
-            row_idx += 1
-            
-        layout.addWidget(table)
-        
-        btn = QPushButton("Close")
-        btn.clicked.connect(d.accept)
-        layout.addWidget(btn)
-        
-        d.exec()
+        models = [self._filtered_models[r.row()] for r in rows]
+        ma.compare_models(self, models)
 
     def _action_predict(self) -> None:
-        if not getattr(self, "_selected_model", None):
-            return
-        self.predict_requested.emit(self._selected_model.model_id)
+        if getattr(self, "_selected_model", None):
+            self.predict_requested.emit(self._selected_model.model_id)
 
     def _action_export(self) -> None:
-        if not getattr(self, "_selected_model", None):
-            return
-        from pathlib import Path
-
-        from PyQt6.QtWidgets import QFileDialog, QMessageBox
-
-        from ml_studio.core.persistence.exporters import export_joblib
-
-        save_path, selected_filter = QFileDialog.getSaveFileName(
-            self,
-            "Export model",
-            f"{self._selected_model.name}",
-            "ZIP archive (*.zip);;Joblib InferencePipeline (*.joblib)",
-        )
-        if not save_path:
-            return
-        try:
-            artifact_dir = Path(self._selected_model.artifact_dir)
-            if selected_filter.startswith("Joblib") or save_path.endswith(".joblib"):
-                if not save_path.endswith(".joblib"):
-                    save_path += ".joblib"
-                pipe = self._registry.load_pipeline(self._selected_model.model_id)
-                export_joblib(pipe, Path(save_path))
-                card = (
-                    f"Model: {self._selected_model.name}\n"
-                    f"Task: {self._selected_model.task.value}\n"
-                    f"Pipeline hash: {getattr(self._selected_model, 'pipeline_hash', '') or '—'}\n"
-                    f"Metrics: {self._selected_model.metrics}"
-                )
-                QMessageBox.information(
-                    self,
-                    "Export Successful",
-                    f"InferencePipeline exported to:\n{save_path}\n\n{card}",
-                )
-            else:
-                import shutil
-
-                if save_path.endswith(".zip"):
-                    save_path = save_path[:-4]
-                shutil.make_archive(save_path, "zip", artifact_dir)
-                QMessageBox.information(
-                    self,
-                    "Export Successful",
-                    f"Model exported to:\n{save_path}.zip\n"
-                    f"Pipeline hash: {getattr(self._selected_model, 'pipeline_hash', '') or '—'}",
-                )
-        except Exception as e:
-            QMessageBox.critical(self, "Export Failed", f"Failed to export model:\n{e}")
+        if getattr(self, "_selected_model", None) and self._registry:
+            ma.export_model(self, self._registry, self._selected_model)

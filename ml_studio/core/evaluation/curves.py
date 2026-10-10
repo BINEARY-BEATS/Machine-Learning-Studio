@@ -51,10 +51,17 @@ def pr_curve_data(y_true, y_proba, pos_label=None) -> dict[str, Any]:
 
 
 def confusion_matrix_data(y_true, y_pred, labels=None) -> dict[str, Any]:
-    labels = list(labels) if labels is not None else sorted(np.unique(np.concatenate([
-        np.asarray(y_true).ravel(), np.asarray(y_pred).ravel()
-    ])).tolist())
-    cm = confusion_matrix(y_true, y_pred, labels=labels)
+    y_t = np.asarray(y_true).ravel()
+    y_p = np.asarray(y_pred).ravel()
+    observed = sorted(np.unique(np.concatenate([y_t, y_p])).tolist())
+    if labels is not None:
+        labels = list(labels)
+        # target_classes may be decoded strings while y_* are encoded ints
+        if not any(lab in observed for lab in labels):
+            labels = observed
+    else:
+        labels = observed
+    cm = confusion_matrix(y_t, y_p, labels=labels)
     return {"matrix": cm.tolist(), "labels": [str(x) for x in labels]}
 
 

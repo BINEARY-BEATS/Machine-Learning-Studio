@@ -65,6 +65,8 @@ class Project:
     dataset: Dataset | None = None
     pipeline: Pipeline | None = None
     schema_overrides: dict[str, str] = field(default_factory=dict)
+    experiment_runs: list = field(default_factory=list)
+    models_dir: Path | None = None
 
     @property
     def name(self) -> str:

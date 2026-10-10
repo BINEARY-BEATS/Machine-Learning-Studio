@@ -168,6 +168,8 @@ def test_app_controller_on_training_complete(container):
     controller.registry = MagicMock()
     controller.current_dataset = MagicMock()
     controller.current_dataset.name = "ds"
+    controller.current_dataset.id = "ds-id"
+    controller.current_dataset.version = 2
     
     with patch("ml_studio.core.inference.predictor.Predictor"):
         ok, msg = controller.on_training_complete(result, pages)
@@ -175,6 +177,10 @@ def test_app_controller_on_training_complete(container):
     assert "complete" in msg.lower()
     assert controller.current_result == result
     pages["evaluate"].add_run.assert_called_once()
+    kwargs = controller.registry.register.call_args.kwargs
+    assert kwargs.get("dataset_id") == "ds-id"
+    assert kwargs.get("dataset_version") == 2
+    assert kwargs.get("hyperparameters", {}).get("dataset_name") == "ds"
 
 
 def test_app_controller_quality_gate_declines_save(container):

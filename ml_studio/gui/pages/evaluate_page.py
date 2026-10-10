@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QGridLayout,
@@ -22,6 +19,7 @@ from PyQt6.QtWidgets import (
 
 from ml_studio.app.metric_color import metric_color
 from ml_studio.app.theme import ThemeMode
+from ml_studio.core.experiments import ExperimentRun, ExperimentStore
 from ml_studio.gui.layout_utils import constrain_primary_button, configure_table_header
 from ml_studio.gui.pages.base_page import BasePage
 from ml_studio.gui.pages.evaluate_charts import (
@@ -38,28 +36,6 @@ from ml_studio.gui.widgets.stat_card import StatCard
 from ml_studio.gui.widgets.verdict_banner import VerdictBanner
 
 _SKIP_METRIC_KEYS = frozenset({"confusion_matrix", "cluster_profile", "per_class"})
-
-
-@dataclass
-class ExperimentRun:
-    run_id: str
-    model_name: str
-    model_id: str
-    task: str
-    dataset_name: str
-    target: str
-    metrics: dict
-    cv_mean: float | None
-    cv_std: float | None
-    duration_sec: float
-    train_rows: int
-    test_rows: int
-    timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    registry_id: str = ""
-    y_true: object | None = None
-    y_pred: object | None = None
-    eval_artifacts: dict = field(default_factory=dict)
-    verdict: dict = field(default_factory=dict)
 
 
 class EvaluatePage(BasePage):
@@ -222,28 +198,38 @@ class EvaluatePage(BasePage):
 
     def _persist_runs(self) -> None:
         try:
-            from ml_studio.core.persistence.experiments import ExperimentStore
-
             pm = self.container.project_manager
-            if not pm or not pm.current or not pm.current.path:
+            if not pm or not pm.current:
                 return
-            ExperimentStore(pm.current.path).save_runs(self._runs)
+            pm.current.experiment_runs = list(self._runs)
+            if pm.current.path:
+                ExperimentStore(pm.current.path).save_runs(self._runs)
         except Exception:
             pass
 
     def load_persisted_runs(self) -> None:
         try:
-            from ml_studio.core.persistence.experiments import ExperimentStore
-
             pm = self.container.project_manager
-            if not pm or not pm.current or not pm.current.path:
+            if not pm or not pm.current:
                 return
-            loaded = ExperimentStore(pm.current.path).load_runs()
+            loaded = list(pm.current.experiment_runs or [])
+            if not loaded and pm.current.path:
+                loaded = ExperimentStore(pm.current.path).load_runs()
             if loaded:
                 self._runs = loaded
                 self._refresh_leaderboard()
         except Exception:
             pass
+
+    def set_runs(self, runs: list[ExperimentRun]) -> None:
+        self._runs = list(runs or [])
+        self._refresh_leaderboard()
+        if self._runs:
+            self._leaderboard.selectRow(0)
+            self._show_run_detail(self._runs[0])
+
+    def get_runs(self) -> list[ExperimentRun]:
+        return list(self._runs)
 
     def run_count(self) -> int:
         return len(self._runs)

@@ -335,7 +335,7 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 **Branch:** `feat/f2-verdict`  
 **Status:** Done (2026-10-10)  
 **Depends on:** F1  
-**Next:** F3 (persist experiments / registry lineage)
+**Next:** F3 (done — see below)
 
 ### Problem (context)
 
@@ -366,4 +366,43 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/pages/models_page.py`
 - `ml_studio/tests/evaluation/test_f2_verdict.py` (new)
 - `ml_studio/tests/gui/test_app_controller.py`
+- `docs/PROGRESS.md`
+
+---
+
+## F3 — Persist experiments, per-project registry, dataset lineage
+
+**Branch:** `feat/f3-persist`  
+**Status:** Done (2026-10-10)  
+**Depends on:** F2  
+**Next:** F4 (column roles become real)
+
+### Problem (context)
+
+- Models page Dataset column always "—"; registry shared at `~/.mlstudio/models`.
+- Experiments memory-only; `.mlstudio` archives left empty `models/` / `experiments/`.
+
+### Done
+
+1. Register with `dataset_id` / `dataset_version` / `dataset_name` + `training_config` in hyperparameters.
+2. Project-scoped registry (`scratch/<id>/models` or `.{stem}_cache/models`); Save-As copies artifacts into the zip.
+3. `ExperimentRun` moved to `core/experiments.py` with `to_dict`/`from_dict`; round-trips via `write_session`/`read_session`.
+4. ModelsPage: Rename, Notes/Tags, Delete, Mark production; Home counts from experiment runs.
+
+### Acceptance checked
+
+- Train → save project → new ProjectManager → open: experiments + models present; `load_pipeline` + `predict_single` work; Dataset column shows dataset name.
+
+### Files touched
+
+- `ml_studio/core/experiments.py` (new)
+- `ml_studio/core/persistence/registry_paths.py` (new)
+- `ml_studio/core/persistence/experiments.py` (re-export)
+- `ml_studio/core/persistence/model_registry.py`
+- `ml_studio/core/persistence/session_io.py`
+- `ml_studio/core/project.py` / `project_manager.py`
+- `ml_studio/gui/app_controller.py` / `project_session.py` (new)
+- `ml_studio/gui/pages/evaluate_page.py` / `models_page.py` / `models_actions.py` / `home.py`
+- `ml_studio/core/evaluation/curves.py` (CM labels vs encoded y)
+- `ml_studio/tests/core/test_f3_persist.py` (new)
 - `docs/PROGRESS.md`

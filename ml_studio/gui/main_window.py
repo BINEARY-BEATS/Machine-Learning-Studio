@@ -302,10 +302,15 @@ class MainWindow(QMainWindow):
             return
         try:
             self.controller.sync_session_to_project(self._pages)
-            pm.save_project()
+            pm.save_project(
+                registry_dir=self.controller.registry.base_dir,
+                experiment_runs=list(pm.current.experiment_runs or []),
+            )
+            self.controller.bind_registry_to_project()
             self._status.set_message("Autosaved")
         except Exception as exc:
             logger.warning("Autosave failed: %s", exc)
+
 
     def _new_project(self) -> None:
         self.controller.new_project()

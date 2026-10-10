@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox
 from ml_studio.app.container import AppContainer
 from ml_studio.app.logger import get_logger
 from ml_studio.core.persistence.model_registry import ModelRegistry
+from ml_studio.core.persistence.registry_paths import resolve_registry_dir
 from ml_studio.core.pipeline import Pipeline
 from ml_studio.core.training.data_prep import suggest_training_columns
 from ml_studio.core.training.task import TaskType
@@ -27,12 +28,27 @@ class AppController:
 
     def __init__(self, container: AppContainer, registry_dir: Path | None = None) -> None:
         self.container = container
-        self.registry = ModelRegistry(registry_dir or Path.home() / ".mlstudio" / "models")
+        pm = container.project_manager
+        default = registry_dir or resolve_registry_dir(pm.current if pm else None)
+        self.registry = ModelRegistry(default)
         self.current_dataset = None
         self.current_result = None
         self.predictor = None
         self._active_worker = None
         self._active_thread = None
+
+    def bind_registry_to_project(self) -> None:
+        """Point the live registry at the current project's models directory."""
+        pm = self.container.project_manager
+        project = pm.current if pm else None
+        target = (
+            project.models_dir
+            if project and project.models_dir is not None
+            else resolve_registry_dir(project)
+        )
+        if project is not None:
+            project.models_dir = Path(target)
+        self.registry.rebind(Path(target))
 
     def cleanup_worker(self) -> None:
         self._active_worker = None
@@ -64,6 +80,7 @@ class AppController:
         self.current_dataset = None
         self.current_result = None
         self.predictor = None
+        self.bind_registry_to_project()
 
     def clear_pages(self, pages) -> None:
         if "data" in pages:
@@ -73,71 +90,32 @@ class AppController:
             pages["prepare"].pipeline = Pipeline()
             pages["prepare"].schema_overrides = {}
             pages["prepare"]._refresh_ui()
+        if "evaluate" in pages and hasattr(pages["evaluate"], "set_runs"):
+            pages["evaluate"].set_runs([])
+        if "models" in pages:
+            pages["models"].refresh(self.registry)
         if "home" in pages:
             pages["home"].refresh_stats(self, pages)
 
     def open_project(self, parent, pages=None) -> bool:
-        path, _ = QFileDialog.getOpenFileName(
-            parent, "Open Project", str(Path.home()), "ML Studio Project (*.mlstudio)"
-        )
-        if not path:
-            return False
-        project = self.container.project_manager.open_project(Path(path))
-        if pages is not None:
-            self.hydrate_from_project(project, pages)
-        return True
+        from ml_studio.gui.project_session import open_project_dialog
+
+        return open_project_dialog(self, parent, pages)
 
     def save_project(self, parent, pages=None) -> bool:
-        pm = self.container.project_manager
-        if not pm.current:
-            return False
-        if pages is not None:
-            self.sync_session_to_project(pages)
-        if pm.current.path:
-            pm.save_project()
-            return True
-        path, _ = QFileDialog.getSaveFileName(
-            parent, "Save Project", str(Path.home()), "ML Studio Project (*.mlstudio)"
-        )
-        if not path:
-            return False
-        pm.save_project(Path(path))
-        return True
+        from ml_studio.gui.project_session import save_project_dialog
+
+        return save_project_dialog(self, parent, pages)
 
     def sync_session_to_project(self, pages) -> None:
-        """Copy live controller/page state onto Project before save."""
-        pm = self.container.project_manager
-        if not pm.current:
-            return
-        project = pm.current
-        project.dataset = self.current_dataset
-        prepare = pages.get("prepare")
-        if prepare is not None:
-            project.pipeline = prepare.pipeline
-            project.schema_overrides = dict(prepare.schema_overrides)
-        project.mark_dirty()
+        from ml_studio.gui.project_session import sync_session_to_project
+
+        sync_session_to_project(self, pages)
 
     def hydrate_from_project(self, project, pages) -> None:
-        """Restore UI + controller state from an opened Project."""
-        self.current_dataset = project.dataset
-        self.current_result = None
+        from ml_studio.gui.project_session import hydrate_from_project
 
-        if project.dataset is not None:
-            self.on_dataset_loaded(project.dataset, pages)
-            prepare = pages.get("prepare")
-            if prepare is not None:
-                prepare.pipeline = project.pipeline or Pipeline()
-                prepare.schema_overrides = dict(project.schema_overrides or {})
-                prepare.set_dataset(project.dataset, prepare.schema_overrides)
-                prepare._refresh_ui()
-        else:
-            self.clear_pages(pages)
-            prepare = pages.get("prepare")
-            if prepare is not None and project.pipeline is not None:
-                prepare.pipeline = project.pipeline
-                prepare.schema_overrides = dict(project.schema_overrides or {})
-                prepare._refresh_ui()
-        project.mark_clean()
+        hydrate_from_project(self, project, pages)
 
     def mark_project_dirty(self) -> None:
         pm = self.container.project_manager
@@ -236,7 +214,6 @@ class AppController:
 
     def on_training_complete(self, result, pages, parent=None) -> tuple[bool, str]:
         from ml_studio.core.evaluation.verdict import Verdict, below_baseline_gate, build_verdict
-        from ml_studio.core.training.registry import MODEL_REGISTRY
 
         verdict = getattr(result, "verdict", None) or {}
         if not verdict:
@@ -244,21 +221,39 @@ class AppController:
             result.verdict = verdict
             if isinstance(result.metrics, dict):
                 result.metrics["verdict"] = verdict
+        if below_baseline_gate(result) and not self._confirm_save_anyway(result, parent):
+            return (
+                False,
+                "Model not saved — score below baseline. "
+                "Choose Save anyway next time to keep a weak run.",
+            )
+        name = self._publish_training_result(result, pages, verdict)
+        level = Verdict.from_dict(verdict).level
+        primary = (
+            result.metrics.get("r2")
+            or result.metrics.get("f1")
+            or result.metrics.get("accuracy")
+            or result.metrics.get("silhouette")
+        )
+        score_txt = f"{primary:.3f}" if isinstance(primary, float) else "done"
+        return True, f"Training complete — {name} ({level}, score {score_txt})"
 
-        if below_baseline_gate(result):
-            if not self._confirm_save_anyway(result, parent):
-                return (
-                    False,
-                    "Model not saved — score below baseline. "
-                    "Choose Save anyway next time to keep a weak run.",
-                )
+    def _publish_training_result(self, result, pages, verdict) -> str:
+        from ml_studio.core.training.registry import MODEL_REGISTRY
 
-        tags = self._verdict_tags(verdict)
         self.current_result = result
         meta = MODEL_REGISTRY.get(result.model_id)
         model_display = meta.name if meta else result.model_id
-        dataset_name = self.current_dataset.name if self.current_dataset else "Unknown"
-        mv = self.registry.register(result, name=model_display, tags=tags)
+        ds = self.current_dataset
+        dataset_name = ds.name if ds else "Unknown"
+        mv = self.registry.register(
+            result,
+            name=model_display,
+            dataset_id=getattr(ds, "id", "") if ds else "",
+            dataset_version=int(getattr(ds, "version", 1) or 1) if ds else 1,
+            tags=self._verdict_tags(verdict),
+            hyperparameters=self._training_hyperparams(result, pages, dataset_name),
+        )
         pages["evaluate"].add_run(
             result,
             model_display_name=model_display,
@@ -271,22 +266,11 @@ class AppController:
             from ml_studio.core.inference.predictor import Predictor
 
             self.predictor = Predictor(self.registry.load_pipeline(mv.model_id))
-            bind_cols = (
-                getattr(result, "input_feature_columns", None) or result.feature_columns
-            )
-            pages["predict"].bind_predictor(self.predictor, bind_cols, result.task)
+            cols = getattr(result, "input_feature_columns", None) or result.feature_columns
+            pages["predict"].bind_predictor(self.predictor, cols, result.task)
         except Exception as exc:
             logger.warning("Could not load predictor: %s", exc)
-
-        level = Verdict.from_dict(verdict).level
-        primary = (
-            result.metrics.get("r2")
-            or result.metrics.get("f1")
-            or result.metrics.get("accuracy")
-            or result.metrics.get("silhouette")
-        )
-        score_txt = f"{primary:.3f}" if isinstance(primary, float) else "done"
-        return True, f"Training complete — {model_display} ({level}, score {score_txt})"
+        return model_display
 
     @staticmethod
     def _verdict_tags(verdict: dict) -> list[str]:
@@ -294,6 +278,35 @@ class AppController:
         if level in ("weak", "unreliable"):
             return [level]
         return []
+
+    @staticmethod
+    def _training_hyperparams(result, pages, dataset_name: str) -> dict:
+        hp: dict = {
+            "model_id": result.model_id,
+            "dataset_name": dataset_name,
+        }
+        train = (pages or {}).get("train")
+        config = None
+        if train is not None and hasattr(train, "build_config"):
+            try:
+                config = train.build_config()
+            except Exception:
+                config = None
+        if config is not None:
+            hp["training_config"] = {
+                "task": config.task.value,
+                "model_id": config.model_id,
+                "target_column": config.target_column,
+                "feature_columns": list(config.feature_columns),
+                "test_size": config.test_size,
+                "random_state": config.random_state,
+                "cv_splits": config.cv_splits,
+                "tune_method": config.tune_method,
+                "tune_trials": config.tune_trials,
+                "hyperparameters": dict(config.hyperparameters or {}),
+                "is_time_series": bool(config.is_time_series),
+            }
+        return hp
 
     def _confirm_save_anyway(self, result, parent) -> bool:
         metrics = result.metrics or {}

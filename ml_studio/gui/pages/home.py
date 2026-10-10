@@ -139,8 +139,21 @@ class HomePage(BasePage):
             f"{n_steps} active step(s)" if n_steps else "Empty (optional)"
         )
 
+        n_runs = 0
+        if pages and "evaluate" in pages and hasattr(pages["evaluate"], "run_count"):
+            n_runs = int(pages["evaluate"].run_count())
         models = controller.registry.list_models()
-        if models:
+        if n_runs:
+            latest_name = ""
+            if pages and hasattr(pages["evaluate"], "get_runs"):
+                runs = pages["evaluate"].get_runs()
+                if runs:
+                    latest_name = runs[0].model_name
+            self._row_model[2].setText(
+                f"{n_runs} experiment{'s' if n_runs != 1 else ''}"
+                + (f"  ·  latest {latest_name}" if latest_name else "")
+            )
+        elif models:
             m = models[0]
             primary = (
                 m.metrics.get("r2")
@@ -160,7 +173,7 @@ class HomePage(BasePage):
             nxt = "Import a dataset (Data)"
         elif target in ("—", "", None):
             nxt = "Set a target column (Prepare)"
-        elif not models:
+        elif not n_runs and not models:
             nxt = "Train a model (Train)"
         else:
             nxt = "Evaluate runs or Predict on new data"
