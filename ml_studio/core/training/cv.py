@@ -19,11 +19,13 @@ def recommend_cv_strategy(
     has_groups: bool = False,
     is_time_series: bool = False,
     n_splits: int = 5,
+    n_groups: int | None = None,
 ):
     if is_time_series or task == TaskType.TIME_SERIES:
         return TimeSeriesSplit(n_splits=n_splits)
-    if has_groups:
-        return GroupKFold(n_splits=n_splits)
+    if has_groups and (n_groups is None or n_groups >= 2):
+        g_splits = n_splits if n_groups is None else min(n_splits, n_groups)
+        return GroupKFold(n_splits=max(2, g_splits))
     if task == TaskType.CLASSIFICATION and n_classes and n_classes >= 2:
         return StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
     return KFold(n_splits=n_splits, shuffle=True, random_state=42)

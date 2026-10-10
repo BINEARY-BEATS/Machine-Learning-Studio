@@ -45,9 +45,15 @@ class TrainPage(BasePage):
     train_requested = pyqtSignal()
     automl_requested = pyqtSignal()
 
+    _LOCKED_ROLES = frozenset({"id", "group", "weight", "time_index", "drop", "target"})
+
     def __init__(self, container, parent=None):
         self._columns: list[str] = []
         self._dataset_name = "No dataset"
+        self._role_map: dict[str, str] = {}
+        self._group_column: str | None = None
+        self._weight_column: str | None = None
+        self._time_column: str | None = None
         super().__init__(container, parent)
 
     def _build_ui(self) -> None:
@@ -383,7 +389,42 @@ class TrainPage(BasePage):
         idx = self._task_combo.findData(suggested_task.value)
         if idx >= 0:
             self._task_combo.setCurrentIndex(idx)
+        if self._role_map:
+            self.apply_roles(self._role_map)
         self._update_models()
+        self._refresh_summary()
+
+    def apply_roles(self, roles: dict[str, str]) -> None:
+        """Lock non-feature roles in the feature list; sync target / special cols."""
+        self._role_map = dict(roles or {})
+        self._group_column = next((c for c, r in self._role_map.items() if r == "group"), None)
+        self._weight_column = next((c for c, r in self._role_map.items() if r == "weight"), None)
+        self._time_column = next(
+            (c for c, r in self._role_map.items() if r == "time_index"), None
+        )
+        target = next((c for c, r in self._role_map.items() if r == "target"), None)
+        if target and target in self._columns:
+            self._target_combo.setCurrentText(target)
+        for i in range(self._feature_list.count()):
+            item = self._feature_list.item(i)
+            col = item.text()
+            role = self._role_map.get(col, "feature")
+            was_locked = not bool(item.flags() & Qt.ItemFlag.ItemIsUserCheckable)
+            if role in self._LOCKED_ROLES:
+                item.setCheckState(Qt.CheckState.Unchecked)
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                item.setToolTip(f"Role '{role}' — excluded from model features")
+            else:
+                item.setFlags(
+                    Qt.ItemFlag.ItemIsEnabled
+                    | Qt.ItemFlag.ItemIsUserCheckable
+                    | Qt.ItemFlag.ItemIsSelectable
+                )
+                item.setToolTip("")
+                if col == target:
+                    item.setCheckState(Qt.CheckState.Unchecked)
+                elif was_locked:
+                    item.setCheckState(Qt.CheckState.Checked)
         self._refresh_summary()
 
     def build_config(self) -> TrainingConfig | None:
@@ -395,6 +436,7 @@ class TrainPage(BasePage):
             for i in range(self._feature_list.count())
             if self._feature_list.item(i).checkState() == Qt.CheckState.Checked
             and (unsupervised or self._feature_list.item(i).text() != target)
+            and self._role_map.get(self._feature_list.item(i).text(), "feature") == "feature"
         ]
         if not features:
             return None
@@ -416,6 +458,7 @@ class TrainPage(BasePage):
         }.get(tune_label, "none")
         if unsupervised:
             tune_method = "none"
+        has_time = bool(self._time_column) or task == TaskType.TIME_SERIES
 
         return TrainingConfig(
             task=task,
@@ -426,7 +469,10 @@ class TrainPage(BasePage):
             cv_splits=int(self._cv_spin.value()),
             tune_method=tune_method,
             tune_trials=int(self._tune_trials.value()),
-            is_time_series=task == TaskType.TIME_SERIES,
+            is_time_series=has_time,
+            group_column=self._group_column,
+            weight_column=self._weight_column,
+            time_column=self._time_column,
         )
 
     def validate_step(self, index: int) -> str | None:

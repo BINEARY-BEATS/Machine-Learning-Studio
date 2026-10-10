@@ -36,6 +36,7 @@ class PreparePage(BasePage):
     """Build schema roles + preprocessing pipeline for the current session."""
 
     preview_requested = pyqtSignal()
+    roles_changed = pyqtSignal(dict)  # full {col: role} map
 
     def __init__(self, container, parent=None):
         self.dataset = None
@@ -43,6 +44,7 @@ class PreparePage(BasePage):
         self.schema_overrides: dict[str, str] = {}
         self._schema_columns = []
         self._mode = ThemeMode.LIGHT
+        self._suggestion_chips: list[TagChip] = []
         super().__init__(container, parent)
 
     def _build_ui(self) -> None:
@@ -66,6 +68,9 @@ class PreparePage(BasePage):
         schema_header = QLabel("Dataset Schema")
         schema_header.setObjectName("SectionHeader")
         schema_layout.addWidget(schema_header)
+
+        self._suggest_row = QHBoxLayout()
+        schema_layout.addLayout(self._suggest_row)
 
         self.schema_editor = SchemaEditor()
         self.schema_editor.role_changed.connect(self._on_role_changed)
@@ -204,7 +209,26 @@ class PreparePage(BasePage):
             elif getattr(self.dataset, "target_column", None) == col_name:
                 self.dataset.target_column = None
         self._mark_dirty()
+        self.roles_changed.emit(dict(self.schema_overrides))
         self._show_toast(f"Column '{col_name}' role updated to {new_role}", "success")
+
+    def apply_role_suggestions(self, suggestions: list) -> None:
+        """Show TagChip prompts for inferred ID / time_index columns."""
+        while self._suggest_row.count():
+            item = self._suggest_row.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        self._suggestion_chips.clear()
+        for sug in suggestions or []:
+            chip = TagChip(sug.message, variant="warning")
+            chip.setToolTip(f"Suggested role: {sug.role}")
+            self._suggest_row.addWidget(chip)
+            self._suggestion_chips.append(chip)
+        self._suggest_row.addStretch()
+
+    def emit_roles(self) -> None:
+        self.roles_changed.emit(dict(self.schema_overrides))
 
     def _mark_dirty(self) -> None:
         win = self.window()

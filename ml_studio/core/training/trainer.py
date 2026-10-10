@@ -13,11 +13,14 @@ import pandas as pd
 from ml_studio.core.inference.schema_coerce import build_feature_schema
 from ml_studio.core.pipeline import Pipeline
 from ml_studio.core.training.cv import recommend_cv_strategy
+from ml_studio.core.session_schema import optional_series, roles_map_for_training
 from ml_studio.core.training.cv_runner import (
     append_auto_encode,
     apply_preprocessing,
+    apply_roles_attrs,
     cross_val_score_leakfree,
     fit_preprocessing,
+    fit_with_weights,
     split_data,
 )
 from ml_studio.core.training.data_prep import EncodingBundle
@@ -42,6 +45,9 @@ class TrainingConfig:
     is_time_series: bool = False
     tune_method: str = "none"  # none | grid | optuna
     tune_trials: int = 20
+    group_column: str | None = None
+    weight_column: str | None = None
+    time_column: str | None = None
 
 
 @dataclass
@@ -92,17 +98,34 @@ class Trainer:
             f"target '{config.target_column}'",
         )
         input_cols = list(config.feature_columns)
-        X_raw = df[input_cols].copy()
+        roles = roles_map_for_training(
+            input_cols,
+            target=config.target_column,
+            group=config.group_column,
+            weight=config.weight_column,
+            time_col=config.time_column,
+        )
+        X_raw = apply_roles_attrs(df[input_cols].copy(), roles)
         y_raw = None if config.task in _UNSUPERVISED else df[config.target_column].copy()
-        bundles = self._prepare_splits(X_raw, y_raw, config, preprocessing, progress_callback)
+        groups = optional_series(df, config.group_column)
+        weights = optional_series(df, config.weight_column)
+        times = optional_series(df, config.time_column)
+        bundles = self._prepare_splits(
+            X_raw, y_raw, config, preprocessing, progress_callback, groups, weights, times
+        )
         params = self._resolve_params(config, bundles, preprocessing, progress_callback)
         return self._finish(
             experiment_id, start, config, preprocessing, params, bundles, input_cols,
             progress_callback,
         )
 
-    def _prepare_splits(self, X_raw, y_raw, config, preprocessing, cb):
-        X_tr_r, X_te_r, y_tr_r, y_te_r = self._split(X_raw, y_raw, config, cb)
+    def _prepare_splits(self, X_raw, y_raw, config, preprocessing, cb, groups, weights, times):
+        X_tr_r, X_te_r, y_tr_r, y_te_r = self._split(
+            X_raw, y_raw, config, cb, groups=groups, times=times
+        )
+        roles = dict((getattr(X_raw, "attrs", None) or {}).get("roles") or {})
+        X_tr_r = apply_roles_attrs(X_tr_r, roles)
+        X_te_r = apply_roles_attrs(X_te_r, roles) if len(X_te_r) else X_te_r
         schema = build_feature_schema(X_tr_r) if len(X_tr_r) else {}
         fitted, X_tr, y_tr, X_te, y_te = self._prepare(
             preprocessing, X_tr_r, y_tr_r, X_te_r, y_te_r, cb
@@ -127,6 +150,9 @@ class Trainer:
             "X_test": X_te,
             "y_test": y_te,
             "feature_columns": list(X_tr.columns),
+            "groups_train": groups.loc[X_tr_r.index] if groups is not None else None,
+            "weights_train": weights.loc[X_tr.index] if weights is not None else None,
+            "weights_train_raw": weights.loc[X_tr_r.index] if weights is not None else None,
         }
 
     def _resolve_params(self, config, bundles, preprocessing, cb) -> dict[str, Any]:
@@ -191,7 +217,7 @@ class Trainer:
         metrics["verdict"] = result.verdict
         return result
 
-    def _split(self, X_raw, y_raw, config, cb):
+    def _split(self, X_raw, y_raw, config, cb, groups=None, times=None):
         if config.task in _UNSUPERVISED:
             return X_raw, pd.DataFrame(), None, None
         self._emit(
@@ -200,7 +226,7 @@ class Trainer:
             f"Splitting data ({int((1 - config.test_size) * 100)}% train / "
             f"{int(config.test_size * 100)}% test)…",
         )
-        return split_data(X_raw, y_raw, config)
+        return split_data(X_raw, y_raw, config, groups=groups, time_index=times)
 
     def _prepare(self, preprocessing, X_tr_r, y_tr_r, X_te_r, y_te_r, cb):
         n_steps = 0
@@ -239,9 +265,7 @@ class Trainer:
             labels = fit_predict_labels(model, b["X_train"])
             self._check_cancel()
             return np.array([]), labels, None
-        cv_arr = self._run_cv(
-            config, params, preprocessing, b["X_train_raw"], b["y_train_raw"], cb
-        )
+        cv_arr = self._run_cv(config, params, preprocessing, b, cb)
         self._emit(
             cb,
             68,
@@ -249,19 +273,25 @@ class Trainer:
             f"(±{float(np.std(cv_arr)):.4f}). Fitting final model…",
         )
         self._check_cancel()
-        model.fit(b["X_train"], b["y_train"])
+        fit_with_weights(model, b["X_train"], b["y_train"], b.get("weights_train"))
         self._emit(cb, 80, f"Evaluating on {len(b['X_test']):,} held-out test rows…")
         self._emit(cb, 92, "Computing evaluation metrics…")
         return cv_arr, model.predict(b["X_test"]), b["y_test"]
 
-    def _run_cv(self, config, params, preprocessing, X_raw, y_raw, cb):
+    def _run_cv(self, config, params, preprocessing, bundles, cb):
+        X_raw, y_raw = bundles["X_train_raw"], bundles["y_train_raw"]
+        groups = bundles.get("groups_train")
         n_classes = y_raw.nunique() if config.task == TaskType.CLASSIFICATION else None
+        has_time = bool(config.time_column) or config.is_time_series
+        n_groups = int(groups.nunique()) if groups is not None else None
         cv = recommend_cv_strategy(
             config.task,
             len(X_raw),
             n_classes=n_classes,
-            is_time_series=config.is_time_series,
+            has_groups=groups is not None,
+            is_time_series=has_time,
             n_splits=config.cv_splits,
+            n_groups=n_groups,
         )
         scoring = scoring_for_task(config.task)
         n_folds = getattr(cv, "n_splits", config.cv_splits)
@@ -285,6 +315,8 @@ class Trainer:
             scoring,
             task=config.task,
             target_column=config.target_column or "",
+            groups=groups,
+            sample_weight=bundles.get("weights_train_raw"),
         )
 
     def _compute_metrics(self, task, model, bundles, preds, y_test, y_proba=None):
@@ -353,14 +385,8 @@ class Trainer:
     def _emit_done(cb, metrics: dict) -> None:
         if not cb:
             return
-        primary = (
-            metrics.get("r2")
-            or metrics.get("f1")
-            or metrics.get("accuracy")
-            or metrics.get("silhouette")
-        )
-        summary = f"{primary:.4f}" if isinstance(primary, float) else "done"
-        cb(100, f"Training complete — primary score: {summary}")
+        primary = metrics.get("r2") or metrics.get("f1") or metrics.get("accuracy") or metrics.get("silhouette")
+        cb(100, f"Training complete — primary score: {primary:.4f}" if isinstance(primary, float) else "Training complete — primary score: done")
 
 
 def _dropna_xy(X, y):
@@ -368,3 +394,4 @@ def _dropna_xy(X, y):
         return X.dropna(), None
     mask = X.notna().all(axis=1) & y.notna()
     return X.loc[mask], y.loc[mask]
+

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
 from sklearn.metrics import get_scorer
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 
 from ml_studio.core.inference.schema_coerce import needs_auto_encode
 from ml_studio.core.pipeline import Pipeline
@@ -16,35 +17,69 @@ from ml_studio.core.training.task import TaskType
 from ml_studio.transforms.auto_encode import AutoEncode
 
 
+def apply_roles_attrs(X: pd.DataFrame, roles: dict[str, str] | None) -> pd.DataFrame:
+    """Attach roles to X.attrs for Pipeline._validate_roles."""
+    out = X.copy()
+    attrs = dict(getattr(out, "attrs", None) or {})
+    attrs["roles"] = dict(roles or {})
+    out.attrs = attrs
+    return out
+
+
+def fit_with_weights(model, X, y, sample_weight=None):
+    """Call model.fit, passing sample_weight when the estimator supports it."""
+    kwargs: dict[str, Any] = {}
+    if sample_weight is not None:
+        try:
+            if "sample_weight" in inspect.signature(model.fit).parameters:
+                kwargs["sample_weight"] = np.asarray(sample_weight)
+        except (TypeError, ValueError):
+            pass
+    model.fit(X, y, **kwargs)
+    return model
+
+
 def split_data(
     X: pd.DataFrame,
     y: pd.Series,
     config: Any,
+    groups: pd.Series | None = None,
+    time_index: pd.Series | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
-    """Split RAW (un-preprocessed) data. Time series → chronological, no stratify."""
+    """Split RAW data. Supports group holdout and chronological time splits."""
+    if time_index is not None and len(time_index):
+        return _chronological_split(X, y, time_index, float(config.test_size))
+    if groups is not None and len(groups):
+        return _group_split(X, y, groups, float(config.test_size), config.random_state)
+
     is_ts = bool(getattr(config, "is_time_series", False))
     task = getattr(config, "task", None)
     if is_ts or task == TaskType.TIME_SERIES:
         return train_test_split(
-            X,
-            y,
-            test_size=config.test_size,
-            random_state=config.random_state,
-            shuffle=False,
+            X, y, test_size=config.test_size, random_state=config.random_state, shuffle=False
         )
-
     stratify = None
     if task == TaskType.CLASSIFICATION and y is not None:
         counts = y.value_counts()
         if y.nunique() <= 20 and int(counts.min()) >= 2:
             stratify = y
     return train_test_split(
-        X,
-        y,
-        test_size=config.test_size,
-        random_state=config.random_state,
-        stratify=stratify,
+        X, y, test_size=config.test_size, random_state=config.random_state, stratify=stratify
     )
+
+
+def _chronological_split(X, y, time_index, test_size: float):
+    ordered = time_index.loc[X.index].sort_values(kind="mergesort").index
+    Xo, yo = X.loc[ordered], y.loc[ordered]
+    n_test = max(1, int(round(len(Xo) * test_size)))
+    n_train = max(1, len(Xo) - n_test)
+    return Xo.iloc[:n_train], Xo.iloc[n_train:], yo.iloc[:n_train], yo.iloc[n_train:]
+
+
+def _group_split(X, y, groups, test_size: float, random_state: int):
+    gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+    tr, te = next(gss.split(X, y, groups.loc[X.index]))
+    return X.iloc[tr], X.iloc[te], y.iloc[tr], y.iloc[te]
 
 
 def fit_preprocessing(
@@ -147,22 +182,28 @@ def cross_val_score_leakfree(
     *,
     task: TaskType | None = None,
     target_column: str = "",
+    groups: pd.Series | None = None,
+    sample_weight: pd.Series | None = None,
 ) -> np.ndarray:
     """Per fold: clone prep → fit fold-train → AutoEncode → transform fold-val → score."""
     scorer = get_scorer(scoring)
     scores: list[float] = []
-    for tr_idx, va_idx in cv.split(X_train, y_train):
+    split_args = (X_train, y_train) if groups is None else (X_train, y_train, groups)
+    for tr_idx, va_idx in cv.split(*split_args):
         X_tr = X_train.iloc[tr_idx]
         y_tr = y_train.iloc[tr_idx]
         X_va = X_train.iloc[va_idx]
         y_va = y_train.iloc[va_idx]
+        w_tr = sample_weight.iloc[tr_idx] if sample_weight is not None else None
         fitted, X_tr_t, y_tr_a = fit_preprocessing(preprocessing, X_tr, y_tr)
         X_va_t, y_va_a = apply_preprocessing(fitted, X_va, y_va)
         assert y_tr_a is not None and y_va_a is not None
         X_tr_t, y_tr_a, X_va_t, y_va_a = _encode_fold(
             X_tr_t, y_tr_a, X_va_t, y_va_a, task, target_column
         )
+        if w_tr is not None:
+            w_tr = w_tr.loc[X_tr_t.index]
         model = model_factory()
-        model.fit(X_tr_t, y_tr_a)
+        fit_with_weights(model, X_tr_t, y_tr_a, w_tr)
         scores.append(float(scorer(model, X_va_t, y_va_a)))
     return np.asarray(scores, dtype=float)

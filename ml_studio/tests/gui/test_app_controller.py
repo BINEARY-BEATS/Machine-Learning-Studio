@@ -109,14 +109,19 @@ def test_app_controller_on_dataset_loaded(container):
     dataset.dataframe = pd.DataFrame({"col1": [1, 2], "col2": [0, 1]})
     pages = {"data": MagicMock(), "train": MagicMock(), "prepare": MagicMock(), "home": MagicMock()}
     
-    with patch("ml_studio.gui.app_controller.suggest_training_columns", return_value=("col2", ["col1"], TaskType.CLASSIFICATION)):
+    with patch(
+        "ml_studio.gui.role_sync.suggest_training_columns",
+        return_value=("col2", ["col1"], TaskType.CLASSIFICATION),
+    ):
         controller.on_dataset_loaded(dataset, pages)
     
     assert controller.current_dataset == dataset
     pages["data"].set_dataset.assert_called_once_with(dataset)
-    pages["prepare"].set_dataset.assert_called_once_with(dataset)
+    assert pages["prepare"].set_dataset.called
     pages["train"].set_dataset.assert_called_once()
+    pages["train"].apply_roles.assert_called()
     pages["home"].refresh_stats.assert_called_once()
+    assert controller.session_schema.target() == "col2"
 
 def test_app_controller_optimize_memory(container):
     controller = AppController(container)

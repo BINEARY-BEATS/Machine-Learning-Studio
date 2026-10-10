@@ -11,7 +11,7 @@ from ml_studio.app.logger import get_logger
 from ml_studio.core.persistence.model_registry import ModelRegistry
 from ml_studio.core.persistence.registry_paths import resolve_registry_dir
 from ml_studio.core.pipeline import Pipeline
-from ml_studio.core.training.data_prep import suggest_training_columns
+from ml_studio.core.session_schema import SessionSchema
 from ml_studio.core.training.task import TaskType
 from ml_studio.gui.workers.batch_predict_worker import BatchPredictWorker
 from ml_studio.gui.workers.dataset_worker import DatasetLoadWorker
@@ -34,6 +34,7 @@ class AppController:
         self.current_dataset = None
         self.current_result = None
         self.predictor = None
+        self.session_schema = SessionSchema()
         self._active_worker = None
         self._active_thread = None
 
@@ -80,6 +81,7 @@ class AppController:
         self.current_dataset = None
         self.current_result = None
         self.predictor = None
+        self.session_schema = SessionSchema()
         self.bind_registry_to_project()
 
     def clear_pages(self, pages) -> None:
@@ -138,27 +140,18 @@ class AppController:
         self.start_worker(worker, on_loaded, progress_cb, error_cb, finished_cb)
 
     def on_dataset_loaded(self, dataset, pages) -> None:
+        from ml_studio.gui.role_sync import init_roles_for_dataset
+
         self.current_dataset = dataset
         self.mark_project_dirty()
         pages["data"].set_dataset(dataset)
-        if "prepare" in pages:
-            pages["prepare"].set_dataset(dataset)
-        try:
-            target, _features, task = suggest_training_columns(dataset.dataframe)
-            pages["train"].set_dataset(
-                dataset.name,
-                list(dataset.dataframe.columns),
-                target,
-                task,
-            )
-        except ValueError:
-            pages["train"].set_dataset(
-                dataset.name,
-                list(dataset.dataframe.columns),
-                str(dataset.dataframe.columns[-1]),
-                TaskType.REGRESSION,
-            )
+        init_roles_for_dataset(self, dataset, pages)
         pages["home"].refresh_stats(self, pages)
+
+    def on_roles_changed(self, roles: dict, pages) -> None:
+        from ml_studio.gui.role_sync import on_roles_changed
+
+        on_roles_changed(self, roles, pages)
 
     def build_profiling_worker(self) -> ProfilingWorker | None:
         if not self.current_dataset:

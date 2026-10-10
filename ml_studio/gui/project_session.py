@@ -74,8 +74,12 @@ def hydrate_from_project(controller, project, pages) -> None:
         prepare = pages.get("prepare")
         if prepare is not None:
             prepare.pipeline = project.pipeline or Pipeline()
-            prepare.schema_overrides = dict(project.schema_overrides or {})
-            prepare.set_dataset(project.dataset, prepare.schema_overrides)
+            overrides = dict(project.schema_overrides or {})
+            if overrides:
+                prepare.schema_overrides = overrides
+                prepare.set_dataset(project.dataset, overrides)
+                if hasattr(controller, "on_roles_changed"):
+                    controller.on_roles_changed(overrides, pages)
             prepare._refresh_ui()
     else:
         controller.clear_pages(pages)

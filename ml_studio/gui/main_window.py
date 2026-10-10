@@ -153,8 +153,12 @@ class MainWindow(QMainWindow):
         self._pages["models"].predict_requested.connect(self._on_model_predict_requested)
         self._pages["predict"].batch_predict_requested.connect(self._run_batch_predict)
         self._pages["prepare"].preview_requested.connect(self._run_pipeline_preview)
+        self._pages["prepare"].roles_changed.connect(self._on_roles_changed)
         self._pages["settings"]._theme_cb.currentTextChanged.connect(self._on_settings_theme)
         self._progress.cancel_requested.connect(self._cancel_active_task)
+
+    def _on_roles_changed(self, roles: dict) -> None:
+        self.controller.on_roles_changed(roles, self._pages)
 
     def _cancel_active_task(self) -> None:
         """Dismiss progress immediately; worker interrupt continues in background."""

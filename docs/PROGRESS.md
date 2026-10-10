@@ -375,7 +375,7 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 **Branch:** `feat/f3-persist`  
 **Status:** Done (2026-10-10)  
 **Depends on:** F2  
-**Next:** F4 (column roles become real)
+**Next:** F4 (done — see below)
 
 ### Problem (context)
 
@@ -405,4 +405,37 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/pages/evaluate_page.py` / `models_page.py` / `models_actions.py` / `home.py`
 - `ml_studio/core/evaluation/curves.py` (CM labels vs encoded y)
 - `ml_studio/tests/core/test_f3_persist.py` (new)
+- `docs/PROGRESS.md`
+
+---
+
+## F4 — Column roles become real
+
+**Branch:** `feat/f4-column-roles`  
+**Status:** Done (2026-10-11)  
+**Depends on:** F3  
+**Next:** F5 (PDF model report)
+
+### Problem (context)
+
+- Schema roles were cosmetic; Train ignored them; Pipeline never saw `X.attrs["roles"]`; groups/time/weight unused.
+
+### Done
+
+1. `core/session_schema.py` — `SessionSchema` + role suggestions (ID / time_index).
+2. `TrainingConfig.group_column` / `weight_column` / `time_column`; GroupShuffleSplit + chronological split; GroupKFold; `sample_weight` via signature inspect; roles on `X.attrs`.
+3. PreparePage `roles_changed` → AppController → TrainPage locks id/group/weight/time_index/drop features with tooltips; TagChip suggestions on load.
+
+### Acceptance checked
+
+- ID absent from features; group train/test disjoint; time split chronological; weight reaches `fit` (spy).
+
+### Files touched
+
+- `ml_studio/core/session_schema.py` (new)
+- `ml_studio/core/training/trainer.py` / `cv_runner.py` / `cv.py`
+- `ml_studio/gui/role_sync.py` (new)
+- `ml_studio/gui/app_controller.py` / `main_window.py` / `project_session.py`
+- `ml_studio/gui/pages/prepare_page.py` / `train_page.py`
+- `ml_studio/tests/training/test_f4_roles.py` (new)
 - `docs/PROGRESS.md`
