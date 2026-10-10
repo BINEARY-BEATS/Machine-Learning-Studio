@@ -288,3 +288,42 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 ### Acceptance checked
 
 - New regression tests for each fix; theme QSS assertions extended.
+
+---
+
+## F1 — Evaluation upgrade + real charts
+
+**Branch:** `feat/f1-evaluation`  
+**Status:** Done (2026-10-10)  
+**Depends on:** B1, B2  
+**Next:** F2 (honest model verdict)
+
+### Problem (context)
+
+- `Trainer` never passed `y_proba`, so ROC-AUC was never computed.
+- Evaluate page was numbers-only; charts stub used hard-coded hex colors.
+
+### Done
+
+1. Metrics: ROC-AUC (binary + multiclass), balanced accuracy, per_class, log_loss; regression median_ae / mape / residual mean·std.
+2. `core/evaluation/curves.py` — ROC/PR/CM/residuals/parity/importance (≤5000 pts).
+3. `TrainingResult.eval_artifacts` + registry `eval_artifacts.json`.
+4. PyQtGraph `PlotCard` widgets (theme tokens only); EvaluatePage PillTabs Overview | Charts | Per-class.
+
+### Acceptance checked
+
+- Binary + multiclass ROC-AUC; curve caps; EvaluatePage charts offscreen for clf + regression; artifacts persisted.
+
+### Files touched
+
+- `ml_studio/core/evaluation/metrics.py`
+- `ml_studio/core/evaluation/curves.py` (new)
+- `ml_studio/core/training/trainer.py`
+- `ml_studio/core/persistence/model_registry.py`
+- `ml_studio/core/persistence/experiments.py`
+- `ml_studio/gui/charts/plots.py` (new)
+- `ml_studio/gui/charts/__init__.py`
+- `ml_studio/gui/pages/evaluate_page.py`
+- `ml_studio/gui/pages/evaluate_charts.py` (new)
+- `ml_studio/tests/evaluation/test_f1_evaluation.py` (new)
+- `docs/PROGRESS.md`

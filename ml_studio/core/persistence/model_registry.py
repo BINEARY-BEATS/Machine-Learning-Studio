@@ -68,6 +68,12 @@ class ModelRegistry:
     ) -> ModelVersion:
         artifact_dir = self.base_dir / result.experiment_id
         _pipeline_from_result(result).save(artifact_dir)
+        artifacts = getattr(result, "eval_artifacts", None) or {}
+        if artifacts:
+            from ml_studio.core.serialization import to_jsonable
+
+            with (artifact_dir / "eval_artifacts.json").open("w", encoding="utf-8") as f:
+                json.dump(to_jsonable(artifacts), f, indent=2)
         version = ModelVersion(
             model_id=result.experiment_id,
             name=name,

@@ -56,6 +56,7 @@ class ExperimentStore:
                     test_rows=int(item.get("test_rows", 0)),
                     timestamp=ts,
                     registry_id=item.get("registry_id", ""),
+                    eval_artifacts=item.get("eval_artifacts") or {},
                 )
             )
         return runs
@@ -86,4 +87,5 @@ class ExperimentStore:
             if hasattr(run.timestamp, "isoformat")
             else str(run.timestamp),
             "registry_id": run.registry_id,
+            "eval_artifacts": getattr(run, "eval_artifacts", None) or {},
         }

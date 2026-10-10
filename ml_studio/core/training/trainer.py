@@ -64,6 +64,7 @@ class TrainingResult:
     feature_schema: dict[str, Any] = field(default_factory=dict)
     y_true_holdout: Any = None
     y_pred_holdout: Any = None
+    eval_artifacts: dict[str, Any] = field(default_factory=dict)
 
 
 class Trainer:
@@ -152,9 +153,11 @@ class Trainer:
         cv_arr, preds, y_eval = self._fit_and_eval(
             model, name, config, preprocessing, params, b, cb
         )
+        y_proba = self._predict_proba(model, config.task, b)
         metrics = self._compute_metrics(
-            config.task, model, b["X_train"], preds, y_eval, b["y_train"]
+            config.task, model, b["X_train"], preds, y_eval, b["y_train"], y_proba
         )
+        artifacts = self._build_artifacts(config, model, b, preds, y_eval, y_proba)
         self._emit_done(cb, metrics)
         cv_scores = {}
         if len(cv_arr):
@@ -178,6 +181,7 @@ class Trainer:
             feature_schema=b.get("feature_schema") or {},
             y_true_holdout=y_eval,
             y_pred_holdout=preds if config.task not in _UNSUPERVISED else None,
+            eval_artifacts=artifacts,
         )
 
     def _split(self, X_raw, y_raw, config, cb):
@@ -276,12 +280,42 @@ class Trainer:
             target_column=config.target_column or "",
         )
 
-    def _compute_metrics(self, task, model, X_train, preds, y_test, y_train):
+    def _compute_metrics(self, task, model, X_train, preds, y_test, y_train, y_proba=None):
         from ml_studio.core.evaluation.metrics import compute_metrics
 
         if task in _UNSUPERVISED:
             return compute_metrics(task, y_true=None, y_pred=preds, X=X_train, model=model)
-        return compute_metrics(task, y_true=y_test, y_pred=preds)
+        return compute_metrics(task, y_true=y_test, y_pred=preds, y_proba=y_proba)
+
+    def _predict_proba(self, model, task, bundles):
+        if task != TaskType.CLASSIFICATION:
+            return None
+        X = bundles.get("X_test")
+        if X is None or not len(X):
+            return None
+        if not hasattr(model, "predict_proba"):
+            return None
+        try:
+            return np.asarray(model.predict_proba(X))
+        except Exception:
+            return None
+
+    def _build_artifacts(self, config, model, bundles, preds, y_eval, y_proba):
+        if config.task in _UNSUPERVISED:
+            return {}
+        from ml_studio.core.evaluation.curves import build_eval_artifacts
+
+        X_test = bundles.get("X_test")
+        labels = bundles.get("target_classes")
+        return build_eval_artifacts(
+            config.task.value,
+            y_true=y_eval,
+            y_pred=preds,
+            y_proba=y_proba,
+            model=model,
+            X_test=X_test if X_test is not None and len(X_test) else None,
+            labels=labels,
+        )
 
     def _check_cancel(self) -> None:
         if self._cancelled:

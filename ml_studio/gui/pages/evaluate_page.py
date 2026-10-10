@@ -24,12 +24,19 @@ from ml_studio.app.metric_color import metric_color
 from ml_studio.app.theme import ThemeMode
 from ml_studio.gui.layout_utils import constrain_primary_button, configure_table_header
 from ml_studio.gui.pages.base_page import BasePage
+from ml_studio.gui.pages.evaluate_charts import (
+    build_charts_host,
+    build_per_class_table,
+    fill_per_class_table,
+    render_charts,
+)
 from ml_studio.gui.pages.evaluate_clusters import build_clusters_table, fill_clusters_table
 from ml_studio.gui.widgets.card import Card
 from ml_studio.gui.widgets.empty_state import EmptyState
+from ml_studio.gui.widgets.pill_tabs import PillTabs
 from ml_studio.gui.widgets.stat_card import StatCard
 
-_SKIP_METRIC_KEYS = frozenset({"confusion_matrix", "cluster_profile"})
+_SKIP_METRIC_KEYS = frozenset({"confusion_matrix", "cluster_profile", "per_class"})
 
 
 @dataclass
@@ -50,12 +57,14 @@ class ExperimentRun:
     registry_id: str = ""
     y_true: object | None = None
     y_pred: object | None = None
+    eval_artifacts: dict = field(default_factory=dict)
 
 
 class EvaluatePage(BasePage):
     def __init__(self, container, parent=None):
         self._runs: list[ExperimentRun] = []
         self._mode = ThemeMode.LIGHT
+        self._chart_cards: list = []
         super().__init__(container, parent)
 
     def _build_ui(self) -> None:
@@ -69,20 +78,51 @@ class EvaluatePage(BasePage):
         self._layout.addLayout(header)
 
         self._metric_cards = QGridLayout()
-        self._metric_cards.setColumnStretch(0, 1)
-        self._metric_cards.setColumnStretch(1, 1)
         self._primary_card = StatCard("Primary metric", metric_key="r2")
         self._cv_card = StatCard("CV mean")
         self._duration_card = StatCard("Duration")
         self._rows_card = StatCard("Train rows")
-        self._metric_cards.addWidget(self._primary_card, 0, 0)
-        self._metric_cards.addWidget(self._cv_card, 0, 1)
-        self._metric_cards.addWidget(self._duration_card, 0, 2)
-        self._metric_cards.addWidget(self._rows_card, 0, 3)
-        for col in range(4):
-            self._metric_cards.setColumnStretch(col, 1)
+        for i, card in enumerate(
+            (self._primary_card, self._cv_card, self._duration_card, self._rows_card)
+        ):
+            self._metric_cards.addWidget(card, 0, i)
+            self._metric_cards.setColumnStretch(i, 1)
         self._layout.addLayout(self._metric_cards)
 
+        overview = self._build_overview()
+        self._charts_host, self._charts_layout = build_charts_host()
+        self._per_class_table = build_per_class_table()
+        self._tabs = PillTabs(
+            [
+                ("Overview", "chart", overview),
+                ("Charts", "chart", self._charts_host),
+                ("Per-class", "table", self._wrap(self._per_class_table)),
+            ],
+            mode=self._mode,
+        )
+        self._layout.addWidget(self._tabs, 1)
+
+        self._empty = EmptyState(
+            "No experiments yet",
+            "Train a model to see metrics, semantic warnings, and run history here.",
+            icon_name="chart",
+        )
+        go_train = QPushButton("Go to Train")
+        go_train.setObjectName("PrimaryButton")
+        constrain_primary_button(go_train)
+        go_train.clicked.connect(self._goto_train)
+        self._empty.set_action(go_train)
+        self._layout.addWidget(self._empty, 1)
+        self._refresh_leaderboard()
+
+    def _wrap(self, widget: QWidget) -> QWidget:
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(widget, 1)
+        return box
+
+    def _build_overview(self) -> QWidget:
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
         left = QWidget()
@@ -119,14 +159,7 @@ class EvaluatePage(BasePage):
             contents_cols=(0,),
             stretch_cols=(1,),
         )
-        self._metrics_table.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
         metrics_layout.addWidget(self._metrics_table, 1)
-        self._plot_host = QWidget()
-        self._plot_layout = QVBoxLayout(self._plot_host)
-        self._plot_layout.setContentsMargins(0, 0, 0, 0)
-        metrics_layout.addWidget(self._plot_host, 1)
         self._detail_tabs.addTab(metrics_tab, "Metrics")
         self._clusters_table = build_clusters_table()
         self._detail_tabs.addTab(self._clusters_table, "Clusters")
@@ -136,20 +169,7 @@ class EvaluatePage(BasePage):
         splitter.setStretchFactor(1, 2)
         splitter.setSizes([640, 360])
         self._content_splitter = splitter
-        self._layout.addWidget(splitter, 1)
-
-        self._empty = EmptyState(
-            "No experiments yet",
-            "Train a model to see metrics, semantic warnings, and run history here.",
-            icon_name="chart",
-        )
-        go_train = QPushButton("Go to Train")
-        go_train.setObjectName("PrimaryButton")
-        constrain_primary_button(go_train)
-        go_train.clicked.connect(self._goto_train)
-        self._empty.set_action(go_train)
-        self._layout.addWidget(self._empty, 1)
-        self._refresh_leaderboard()
+        return splitter
 
     def _goto_train(self) -> None:
         win = self.window()
@@ -160,6 +180,9 @@ class EvaluatePage(BasePage):
         self._mode = mode
         self._primary_card.set_theme_mode(mode)
         self._empty.set_theme_mode(mode)
+        self._tabs.set_theme_mode(mode)
+        for card in self._chart_cards:
+            card.set_theme_mode(mode)
 
     def add_run(self, result, model_display_name: str, dataset_name: str, registry_id: str = "") -> None:
         cv_mean = result.cv_scores.get("mean") if result.cv_scores else None
@@ -180,6 +203,7 @@ class EvaluatePage(BasePage):
             registry_id=registry_id,
             y_true=getattr(result, "y_true_holdout", None),
             y_pred=getattr(result, "y_pred_holdout", None),
+            eval_artifacts=dict(getattr(result, "eval_artifacts", None) or {}),
         )
         self._runs.insert(0, run)
         self._persist_runs()
@@ -188,15 +212,13 @@ class EvaluatePage(BasePage):
         self._show_run_detail(run)
 
     def _persist_runs(self) -> None:
-        """Best-effort durable experiment store via project manager."""
         try:
             from ml_studio.core.persistence.experiments import ExperimentStore
 
             pm = self.container.project_manager
             if not pm or not pm.current or not pm.current.path:
                 return
-            store = ExperimentStore(pm.current.path)
-            store.save_runs(self._runs)
+            ExperimentStore(pm.current.path).save_runs(self._runs)
         except Exception:
             pass
 
@@ -207,8 +229,7 @@ class EvaluatePage(BasePage):
             pm = self.container.project_manager
             if not pm or not pm.current or not pm.current.path:
                 return
-            store = ExperimentStore(pm.current.path)
-            loaded = store.load_runs()
+            loaded = ExperimentStore(pm.current.path).load_runs()
             if loaded:
                 self._runs = loaded
                 self._refresh_leaderboard()
@@ -219,7 +240,7 @@ class EvaluatePage(BasePage):
         return len(self._runs)
 
     def _primary_score(self, task: str, metrics: dict):
-        if task == "REGRESSION":
+        if task in ("REGRESSION", "TIME_SERIES"):
             return metrics.get("r2")
         if task == "CLASSIFICATION":
             return metrics.get("f1") or metrics.get("accuracy")
@@ -228,13 +249,17 @@ class EvaluatePage(BasePage):
         return None
 
     def _score_label(self, task: str) -> str:
-        return {"REGRESSION": "R²", "CLASSIFICATION": "F1", "CLUSTERING": "Silhouette"}.get(task, "Score")
+        return {
+            "REGRESSION": "R²",
+            "TIME_SERIES": "R²",
+            "CLASSIFICATION": "F1",
+            "CLUSTERING": "Silhouette",
+        }.get(task, "Score")
 
     def _refresh_leaderboard(self) -> None:
         empty = len(self._runs) == 0
         self._empty.setVisible(empty)
-        self._content_splitter.setVisible(not empty)
-        # Hide metric cards row when empty by hiding widgets
+        self._tabs.setVisible(not empty)
         for card in (
             self._primary_card,
             self._cv_card,
@@ -242,7 +267,9 @@ class EvaluatePage(BasePage):
             self._rows_card,
         ):
             card.setVisible(not empty)
-        self._count_label.setText(f"{len(self._runs)} experiment{'s' if len(self._runs) != 1 else ''}")
+        self._count_label.setText(
+            f"{len(self._runs)} experiment{'s' if len(self._runs) != 1 else ''}"
+        )
         self._leaderboard.setRowCount(len(self._runs))
         for i, run in enumerate(self._runs):
             score = self._primary_score(run.task, run.metrics)
@@ -254,7 +281,9 @@ class EvaluatePage(BasePage):
             self._leaderboard.setItem(i, 3, QTableWidgetItem(cv_text))
             self._leaderboard.setItem(i, 4, QTableWidgetItem(f"{run.duration_sec:.1f}s"))
             self._leaderboard.setItem(i, 5, QTableWidgetItem(run.dataset_name))
-            self._leaderboard.setItem(i, 6, QTableWidgetItem(run.timestamp.strftime("%H:%M:%S")))
+            self._leaderboard.setItem(
+                i, 6, QTableWidgetItem(run.timestamp.strftime("%H:%M:%S"))
+            )
 
     def _on_run_selected(self) -> None:
         rows = self._leaderboard.selectionModel().selectedRows()
@@ -280,14 +309,13 @@ class EvaluatePage(BasePage):
         self._cv_card.set_value(f"{run.cv_mean:.4f}" if run.cv_mean is not None else "—")
         self._duration_card.set_value(f"{run.duration_sec:.1f}s")
         self._rows_card.set_value(f"{run.train_rows:,}")
-
         self._fill_metrics_table(run.metrics, run.task)
         fill_clusters_table(self._clusters_table, run.metrics.get("cluster_profile"))
-        has_clusters = bool(run.metrics.get("cluster_profile"))
-        self._detail_tabs.setTabVisible(1, has_clusters)
-        if has_clusters:
-            self._detail_tabs.setCurrentIndex(1 if run.task == "CLUSTERING" else 0)
-        self._update_plots(run)
+        self._detail_tabs.setTabVisible(1, bool(run.metrics.get("cluster_profile")))
+        fill_per_class_table(self._per_class_table, run.metrics.get("per_class"))
+        self._chart_cards = render_charts(
+            self._charts_layout, run.eval_artifacts, run.task, self._mode
+        )
 
     def _fill_metrics_table(self, metrics: dict, task: str) -> None:
         rows: list[tuple[str, str, object]] = []
@@ -296,6 +324,8 @@ class EvaluatePage(BasePage):
                 continue
             if isinstance(val, float):
                 rows.append((key, f"{val:.4f}", val))
+            elif isinstance(val, dict):
+                continue
             else:
                 rows.append((key, str(val), val))
         self._metrics_table.setRowCount(len(rows))
@@ -304,29 +334,10 @@ class EvaluatePage(BasePage):
             item = QTableWidgetItem(text)
             if isinstance(raw, float):
                 color = metric_color(self._mode, key, raw, task)
-                item.setForeground(__import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(color))
+                item.setForeground(
+                    __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(color)
+                )
             self._metrics_table.setItem(i, 1, item)
-
-    def _update_plots(self, run: ExperimentRun) -> None:
-        while self._plot_layout.count():
-            item = self._plot_layout.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
-        try:
-            from ml_studio.gui.charts import confusion_matrix_widget, residual_parity_widget
-
-            cm = run.metrics.get("confusion_matrix")
-            if cm is not None:
-                self._plot_layout.addWidget(confusion_matrix_widget(cm))
-            elif (
-                run.task in ("REGRESSION", "TIME_SERIES")
-                and run.y_true is not None
-                and run.y_pred is not None
-            ):
-                self._plot_layout.addWidget(residual_parity_widget(run.y_true, run.y_pred))
-        except Exception as exc:
-            self._plot_layout.addWidget(QLabel(f"Plot unavailable: {exc}"))
 
     def on_show(self) -> None:
         self._refresh_leaderboard()
@@ -334,11 +345,10 @@ class EvaluatePage(BasePage):
             self._leaderboard.selectRow(0)
 
     def show_metrics(self, metrics: dict) -> None:
-        """Show a one-off metrics dict (tests / quick introspection)."""
         if not metrics:
             return
         self._empty.hide()
-        self._content_splitter.show()
+        self._tabs.show()
         for card in (
             self._primary_card,
             self._cv_card,
@@ -348,7 +358,6 @@ class EvaluatePage(BasePage):
             card.show()
         self._fill_metrics_table(metrics, "REGRESSION")
         fill_clusters_table(self._clusters_table, metrics.get("cluster_profile"))
-        self._detail_tabs.setTabVisible(1, bool(metrics.get("cluster_profile")))
         primary = metrics.get("r2") or metrics.get("f1") or metrics.get("accuracy")
         self._primary_card.set_value(
             f"{primary:.4f}" if isinstance(primary, float) else "—",

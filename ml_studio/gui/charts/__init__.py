@@ -1,4 +1,4 @@
-"""Chart widgets for the ML lab — matplotlib when available, graceful fallback."""
+"""Chart widgets for the ML lab — matplotlib explorers + pyqtgraph eval plots."""
 
 from __future__ import annotations
 
@@ -7,9 +7,11 @@ from typing import Any
 import numpy as np
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
+from ml_studio.gui.charts.plots import PlotCard, charts_for_artifacts  # noqa: F401
+
 
 def create_plot_widget(title: str = ""):
-    """Legacy helper — prefer specific chart builders below."""
+    """Legacy helper — prefer PlotCard / builders in plots.py."""
     try:
         import pyqtgraph as pg
 
@@ -20,8 +22,7 @@ def create_plot_widget(title: str = ""):
         return None
 
 
-def downsample_xy(x, y, max_points: int = 10_000):
-    """Largest-Triangle-Three-Buckets style simple downsampling."""
+def downsample_xy(x, y, max_points: int = 5000):
     if len(x) <= max_points:
         return x, y
     step = max(1, len(x) // max_points)
@@ -50,13 +51,19 @@ def _fallback(msg: str) -> QWidget:
 def histogram_widget(series, title: str = "Distribution", bins: int = 30) -> QWidget:
     try:
         import matplotlib.pyplot as plt
+        from ml_studio.app.theme import ThemeMode, color_token
 
         fig, ax = plt.subplots(figsize=(4.5, 2.8), dpi=100)
         vals = np.asarray(series.dropna(), dtype=float)
         if len(vals) == 0:
             ax.text(0.5, 0.5, "No numeric data", ha="center", va="center")
         else:
-            ax.hist(vals, bins=min(bins, max(5, len(vals) // 3)), color="#2DD4BF", edgecolor="#0C1012")
+            ax.hist(
+                vals,
+                bins=min(bins, max(5, len(vals) // 3)),
+                color=color_token(ThemeMode.DARK, "primary"),
+                edgecolor=color_token(ThemeMode.DARK, "background"),
+            )
         ax.set_title(title, fontsize=10)
         ax.tick_params(labelsize=8)
         fig.tight_layout()
@@ -70,10 +77,15 @@ def histogram_widget(series, title: str = "Distribution", bins: int = 30) -> QWi
 def missingness_widget(df) -> QWidget:
     try:
         import matplotlib.pyplot as plt
+        from ml_studio.app.theme import ThemeMode, color_token
 
         miss = (df.isna().mean() * 100).sort_values(ascending=True)
         fig, ax = plt.subplots(figsize=(4.5, max(2.5, 0.28 * len(miss))), dpi=100)
-        ax.barh(miss.index.astype(str), miss.values, color="#FBBF24")
+        ax.barh(
+            miss.index.astype(str),
+            miss.values,
+            color=color_token(ThemeMode.DARK, "warning"),
+        )
         ax.set_xlabel("% missing", fontsize=9)
         ax.set_title("Missingness", fontsize=10)
         ax.tick_params(labelsize=8)
@@ -116,7 +128,7 @@ def confusion_matrix_widget(cm: Any, labels: list | None = None) -> QWidget:
 
         arr = np.asarray(cm)
         fig, ax = plt.subplots(figsize=(3.8, 3.2), dpi=100)
-        im = ax.imshow(arr, cmap="Blues")
+        ax.imshow(arr, cmap="Blues")
         ax.set_title("Confusion matrix", fontsize=10)
         n = arr.shape[0]
         tick = labels[:n] if labels else [str(i) for i in range(n)]
@@ -124,12 +136,9 @@ def confusion_matrix_widget(cm: Any, labels: list | None = None) -> QWidget:
         ax.set_yticks(range(n))
         ax.set_xticklabels(tick, fontsize=8)
         ax.set_yticklabels(tick, fontsize=8)
-        ax.set_xlabel("Predicted")
-        ax.set_ylabel("Actual")
         for i in range(n):
             for j in range(n):
                 ax.text(j, i, int(arr[i, j]), ha="center", va="center", fontsize=8)
-        fig.colorbar(im, ax=ax, fraction=0.046)
         fig.tight_layout()
         canvas = _matplotlib_canvas(fig)
         plt.close(fig)
@@ -141,19 +150,27 @@ def confusion_matrix_widget(cm: Any, labels: list | None = None) -> QWidget:
 def residual_parity_widget(y_true, y_pred) -> QWidget:
     try:
         import matplotlib.pyplot as plt
+        from ml_studio.app.theme import ThemeMode, color_token
 
         yt = np.asarray(y_true, dtype=float)
         yp = np.asarray(y_pred, dtype=float)
         fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.8), dpi=100)
-        axes[0].scatter(yt, yp, s=12, alpha=0.6, color="#2DD4BF")
+        axes[0].scatter(
+            yt, yp, s=12, alpha=0.6, color=color_token(ThemeMode.DARK, "primary")
+        )
         lo = min(yt.min(), yp.min())
         hi = max(yt.max(), yp.max())
-        axes[0].plot([lo, hi], [lo, hi], color="#F87171", lw=1)
+        axes[0].plot(
+            [lo, hi], [lo, hi], color=color_token(ThemeMode.DARK, "danger"), lw=1
+        )
         axes[0].set_title("Parity", fontsize=10)
-        axes[0].set_xlabel("Actual")
-        axes[0].set_ylabel("Predicted")
         resid = yt - yp
-        axes[1].hist(resid, bins=20, color="#22D3EE", edgecolor="#0C1012")
+        axes[1].hist(
+            resid,
+            bins=20,
+            color=color_token(ThemeMode.DARK, "info"),
+            edgecolor=color_token(ThemeMode.DARK, "background"),
+        )
         axes[1].set_title("Residuals", fontsize=10)
         fig.tight_layout()
         canvas = _matplotlib_canvas(fig)
@@ -164,7 +181,6 @@ def residual_parity_widget(y_true, y_pred) -> QWidget:
 
 
 def chart_panel(*widgets: QWidget) -> QWidget:
-    """Stack chart widgets vertically."""
     box = QWidget()
     lay = QVBoxLayout(box)
     lay.setContentsMargins(0, 0, 0, 0)

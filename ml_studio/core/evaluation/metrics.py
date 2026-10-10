@@ -8,11 +8,15 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
+    balanced_accuracy_score,
+    classification_report,
     confusion_matrix,
     davies_bouldin_score,
     f1_score,
+    log_loss,
     mean_absolute_error,
     mean_squared_error,
+    median_absolute_error,
     precision_score,
     r2_score,
     recall_score,
@@ -45,37 +49,79 @@ def compute_metrics(
 
 
 def _regression_metrics(y_true, y_pred) -> dict[str, Any]:
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
     mse = mean_squared_error(y_true, y_pred)
-    return {
+    resid = y_true - y_pred
+    metrics = {
         "r2": float(r2_score(y_true, y_pred)),
         "mae": float(mean_absolute_error(y_true, y_pred)),
         "mse": float(mse),
         "rmse": float(np.sqrt(mse)),
+        "median_ae": float(median_absolute_error(y_true, y_pred)),
+        "residual_mean": float(np.mean(resid)),
+        "residual_std": float(np.std(resid)),
     }
+    nonzero = np.abs(y_true) > 1e-12
+    if nonzero.any():
+        mape = float(np.mean(np.abs((y_true[nonzero] - y_pred[nonzero]) / y_true[nonzero])))
+        metrics["mape"] = mape
+    return metrics
 
 
 def _classification_metrics(y_true, y_pred, y_proba=None) -> dict[str, Any]:
     metrics = {
         "accuracy": float(accuracy_score(y_true, y_pred)),
-        "precision": float(precision_score(y_true, y_pred, average="weighted", zero_division=0)),
-        "recall": float(recall_score(y_true, y_pred, average="weighted", zero_division=0)),
+        "balanced_accuracy": float(
+            balanced_accuracy_score(y_true, y_pred)
+        ),
+        "precision": float(
+            precision_score(y_true, y_pred, average="weighted", zero_division=0)
+        ),
+        "recall": float(
+            recall_score(y_true, y_pred, average="weighted", zero_division=0)
+        ),
         "f1": float(f1_score(y_true, y_pred, average="weighted", zero_division=0)),
         "confusion_matrix": confusion_matrix(y_true, y_pred).tolist(),
     }
+    try:
+        report = classification_report(y_true, y_pred, output_dict=True, zero_division=0)
+        metrics["per_class"] = {
+            str(k): v for k, v in report.items() if isinstance(v, dict)
+        }
+    except Exception:
+        pass
     if y_true is not None and len(y_true) > 0:
-        if hasattr(y_true, "value_counts"):
-            majority = y_true.value_counts().iloc[0]
-        else:
-            majority = pd.Series(y_true).value_counts().iloc[0]
-        metrics["baseline_accuracy"] = float(majority / len(y_true))
+        counts = pd.Series(y_true).value_counts()
+        metrics["baseline_accuracy"] = float(counts.iloc[0] / len(y_true))
     else:
         metrics["baseline_accuracy"] = 0.0
-    if y_proba is not None and len(np.unique(y_true)) == 2:
-        try:
-            metrics["roc_auc"] = float(roc_auc_score(y_true, y_proba[:, 1]))
-        except Exception:
-            pass
+    _add_proba_metrics(metrics, y_true, y_proba)
     return metrics
+
+
+def _add_proba_metrics(metrics: dict, y_true, y_proba) -> None:
+    if y_proba is None:
+        return
+    y_proba = np.asarray(y_proba)
+    classes = np.unique(y_true)
+    try:
+        if len(classes) == 2 and y_proba.ndim == 2 and y_proba.shape[1] >= 2:
+            metrics["roc_auc"] = float(roc_auc_score(y_true, y_proba[:, 1]))
+        elif len(classes) > 2 and y_proba.ndim == 2:
+            # Skip if a class is missing from y_true (already unique) — need all in proba
+            if y_proba.shape[1] >= len(classes):
+                metrics["roc_auc"] = float(
+                    roc_auc_score(
+                        y_true, y_proba, multi_class="ovr", average="weighted"
+                    )
+                )
+    except Exception:
+        pass
+    try:
+        metrics["log_loss"] = float(log_loss(y_true, y_proba, labels=classes))
+    except Exception:
+        pass
 
 
 def _clustering_metrics(X, labels, model) -> dict[str, Any]:
