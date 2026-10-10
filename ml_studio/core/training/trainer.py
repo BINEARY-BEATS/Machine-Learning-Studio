@@ -65,6 +65,7 @@ class TrainingResult:
     y_true_holdout: Any = None
     y_pred_holdout: Any = None
     eval_artifacts: dict[str, Any] = field(default_factory=dict)
+    verdict: dict[str, Any] = field(default_factory=dict)
 
 
 class Trainer:
@@ -155,14 +156,14 @@ class Trainer:
         )
         y_proba = self._predict_proba(model, config.task, b)
         metrics = self._compute_metrics(
-            config.task, model, b["X_train"], preds, y_eval, b["y_train"], y_proba
+            config.task, model, b, preds, y_eval, y_proba
         )
         artifacts = self._build_artifacts(config, model, b, preds, y_eval, y_proba)
         self._emit_done(cb, metrics)
         cv_scores = {}
         if len(cv_arr):
             cv_scores = {"mean": float(np.mean(cv_arr)), "std": float(np.std(cv_arr))}
-        return TrainingResult(
+        result = TrainingResult(
             experiment_id=experiment_id,
             model_id=config.model_id,
             task=config.task,
@@ -183,6 +184,12 @@ class Trainer:
             y_pred_holdout=preds if config.task not in _UNSUPERVISED else None,
             eval_artifacts=artifacts,
         )
+        from ml_studio.core.evaluation.verdict import build_verdict
+
+        verdict = build_verdict(result)
+        result.verdict = verdict.to_dict()
+        metrics["verdict"] = result.verdict
+        return result
 
     def _split(self, X_raw, y_raw, config, cb):
         if config.task in _UNSUPERVISED:
@@ -280,12 +287,28 @@ class Trainer:
             target_column=config.target_column or "",
         )
 
-    def _compute_metrics(self, task, model, X_train, preds, y_test, y_train, y_proba=None):
+    def _compute_metrics(self, task, model, bundles, preds, y_test, y_proba=None):
         from ml_studio.core.evaluation.metrics import compute_metrics
+        from ml_studio.core.evaluation.verdict import (
+            compute_baseline_score,
+            compute_train_score,
+            minority_class_fraction,
+        )
 
+        X_train, y_train = bundles["X_train"], bundles["y_train"]
         if task in _UNSUPERVISED:
             return compute_metrics(task, y_true=None, y_pred=preds, X=X_train, model=model)
-        return compute_metrics(task, y_true=y_test, y_pred=preds, y_proba=y_proba)
+        metrics = compute_metrics(task, y_true=y_test, y_pred=preds, y_proba=y_proba)
+        X_test = bundles.get("X_test")
+        metrics["baseline_score"] = compute_baseline_score(
+            task, X_train, y_train, X_test, y_test
+        )
+        metrics["train_score"] = compute_train_score(task, model, X_train, y_train)
+        if task == TaskType.CLASSIFICATION:
+            frac = minority_class_fraction(y_train)
+            if frac is not None:
+                metrics["minority_class_fraction"] = frac
+        return metrics
 
     def _predict_proba(self, model, task, bundles):
         if task != TaskType.CLASSIFICATION:

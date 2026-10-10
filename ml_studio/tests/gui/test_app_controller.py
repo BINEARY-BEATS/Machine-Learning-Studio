@@ -150,9 +150,21 @@ def test_app_controller_on_training_complete(container):
     
     result = MagicMock()
     result.task = TaskType.CLASSIFICATION
-    result.metrics = {"accuracy": 0.95, "baseline_accuracy": 0.50}
+    result.metrics = {
+        "accuracy": 0.95,
+        "baseline_score": 0.50,
+        "baseline_accuracy": 0.50,
+        "train_score": 0.96,
+    }
+    result.verdict = {
+        "level": "good",
+        "reasons": ["Beats baseline by 0.450."],
+        "suggestions": [],
+    }
     result.model_id = "logistic_regression"
     result.feature_columns = ["a"]
+    result.cv_scores = {"mean": 0.9, "std": 0.01}
+    result.train_size = 400
     controller.registry = MagicMock()
     controller.current_dataset = MagicMock()
     controller.current_dataset.name = "ds"
@@ -165,13 +177,55 @@ def test_app_controller_on_training_complete(container):
     pages["evaluate"].add_run.assert_called_once()
 
 
-def test_app_controller_quality_gate_fails(container):
+def test_app_controller_quality_gate_declines_save(container):
     controller = AppController(container)
     pages = {"evaluate": MagicMock(), "predict": MagicMock(), "models": MagicMock(), "home": MagicMock()}
     result = MagicMock()
     result.task = TaskType.REGRESSION
-    result.metrics = {"r2": -0.5}
-    ok, msg = controller.on_training_complete(result, pages)
+    result.metrics = {"r2": -0.5, "baseline_score": 0.0, "train_score": 0.1}
+    result.verdict = {
+        "level": "unreliable",
+        "reasons": ["Does not beat baseline (R² -0.500 vs baseline 0.000)."],
+        "suggestions": [],
+    }
+    result.feature_columns = ["a"]
+    result.cv_scores = {}
+    result.train_size = 100
+    from PyQt6.QtWidgets import QMessageBox
+
+    with patch("ml_studio.gui.app_controller.QMessageBox.question") as mock_q:
+        mock_q.return_value = QMessageBox.StandardButton.No
+        ok, msg = controller.on_training_complete(result, pages, parent=None)
     assert ok is False
-    assert "Quality gate" in msg
+    assert "not saved" in msg.lower()
     pages["evaluate"].add_run.assert_not_called()
+
+
+def test_app_controller_save_anyway_tags_weak(container):
+    from PyQt6.QtWidgets import QMessageBox
+
+    controller = AppController(container)
+    pages = {"evaluate": MagicMock(), "predict": MagicMock(), "models": MagicMock(), "home": MagicMock()}
+    result = MagicMock()
+    result.task = TaskType.REGRESSION
+    result.metrics = {"r2": -0.2, "baseline_score": 0.0, "train_score": 0.0}
+    result.verdict = {
+        "level": "unreliable",
+        "reasons": ["Does not beat baseline."],
+        "suggestions": [],
+    }
+    result.model_id = "ridge"
+    result.feature_columns = ["a"]
+    result.cv_scores = {}
+    result.train_size = 50
+    result.experiment_id = "exp-weak"
+    controller.registry = MagicMock()
+    controller.current_dataset = MagicMock()
+    controller.current_dataset.name = "ds"
+    with patch("ml_studio.gui.app_controller.QMessageBox.question") as mock_q:
+        mock_q.return_value = QMessageBox.StandardButton.Yes
+        with patch("ml_studio.core.inference.predictor.Predictor"):
+            ok, msg = controller.on_training_complete(result, pages, parent=None)
+    assert ok is True
+    controller.registry.register.assert_called_once()
+    assert controller.registry.register.call_args.kwargs.get("tags") == ["unreliable"]

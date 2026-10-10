@@ -296,7 +296,7 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 **Branch:** `feat/f1-evaluation`  
 **Status:** Done (2026-10-10)  
 **Depends on:** B1, B2  
-**Next:** F2 (honest model verdict)
+**Next:** F2 (done — see below)
 
 ### Problem (context)
 
@@ -326,4 +326,44 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/pages/evaluate_page.py`
 - `ml_studio/gui/pages/evaluate_charts.py` (new)
 - `ml_studio/tests/evaluation/test_f1_evaluation.py` (new)
+- `docs/PROGRESS.md`
+
+---
+
+## F2 — Honest model verdict
+
+**Branch:** `feat/f2-verdict`  
+**Status:** Done (2026-10-10)  
+**Depends on:** F1  
+**Next:** F3 (persist experiments / registry lineage)
+
+### Problem (context)
+
+- Hard quality gate dropped models with R² < 0 or accuracy < baseline without evaluation.
+- No structured overfit / leakage / small-data / imbalance feedback.
+
+### Done
+
+1. `core/evaluation/verdict.py` — `Verdict`, `build_verdict`, Dummy baseline + train score helpers, Save-anyway gate helper.
+2. Trainer stores `metrics["baseline_score"]`, `metrics["train_score"]`, `TrainingResult.verdict`.
+3. AppController: always evaluate; below-baseline prompts **Save anyway?** (default No); weak/unreliable tags on register.
+4. `VerdictBanner` on EvaluatePage and ModelsPage detail; experiment ledger persists verdict.
+
+### Acceptance checked
+
+- Noise labels → unreliable/weak + baseline reason; leaked target feature → leakage reason; 40-row → small-data; clean linear → good.
+- AppController quality-gate tests updated for decline / Save-anyway + tags.
+
+### Files touched
+
+- `ml_studio/core/evaluation/verdict.py` (new)
+- `ml_studio/core/training/trainer.py`
+- `ml_studio/core/persistence/experiments.py`
+- `ml_studio/gui/app_controller.py`
+- `ml_studio/gui/main_window.py`
+- `ml_studio/gui/widgets/verdict_banner.py` (new)
+- `ml_studio/gui/pages/evaluate_page.py`
+- `ml_studio/gui/pages/models_page.py`
+- `ml_studio/tests/evaluation/test_f2_verdict.py` (new)
+- `ml_studio/tests/gui/test_app_controller.py`
 - `docs/PROGRESS.md`

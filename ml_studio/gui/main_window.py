@@ -488,7 +488,9 @@ class MainWindow(QMainWindow):
         )
 
     def _on_training_complete(self, result) -> None:
-        saved, message = self.controller.on_training_complete(result, self._pages)
+        saved, message = self.controller.on_training_complete(
+            result, self._pages, parent=self
+        )
         if not saved:
             self._sidebar.set_run_state("failed")
             self._toast.show_message(message, variant="warning")

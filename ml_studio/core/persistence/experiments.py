@@ -57,6 +57,9 @@ class ExperimentStore:
                     timestamp=ts,
                     registry_id=item.get("registry_id", ""),
                     eval_artifacts=item.get("eval_artifacts") or {},
+                    verdict=item.get("verdict")
+                    or (item.get("metrics") or {}).get("verdict")
+                    or {},
                 )
             )
         return runs
@@ -88,4 +91,7 @@ class ExperimentStore:
             else str(run.timestamp),
             "registry_id": run.registry_id,
             "eval_artifacts": getattr(run, "eval_artifacts", None) or {},
+            "verdict": getattr(run, "verdict", None)
+            or metrics.get("verdict")
+            or {},
         }

@@ -234,32 +234,31 @@ class AppController:
     def build_preview_worker(self, pipeline, dataset) -> PreviewWorker:
         return PreviewWorker(pipeline, dataset)
 
-    def on_training_complete(self, result, pages) -> tuple[bool, str]:
+    def on_training_complete(self, result, pages, parent=None) -> tuple[bool, str]:
+        from ml_studio.core.evaluation.verdict import Verdict, below_baseline_gate, build_verdict
         from ml_studio.core.training.registry import MODEL_REGISTRY
 
-        if result.task == TaskType.REGRESSION:
-            r2 = result.metrics.get("r2", 0)
-            if r2 is not None and r2 < 0:
+        verdict = getattr(result, "verdict", None) or {}
+        if not verdict:
+            verdict = build_verdict(result).to_dict()
+            result.verdict = verdict
+            if isinstance(result.metrics, dict):
+                result.metrics["verdict"] = verdict
+
+        if below_baseline_gate(result):
+            if not self._confirm_save_anyway(result, parent):
                 return (
                     False,
-                    f"Quality gate failed: R²={r2:.3f} is below 0 "
-                    "(worse than predicting the mean). Model was not saved.",
-                )
-        if result.task == TaskType.CLASSIFICATION:
-            acc = result.metrics.get("accuracy", 0)
-            baseline = result.metrics.get("baseline_accuracy", 0)
-            if acc is not None and baseline is not None and acc < baseline:
-                return (
-                    False,
-                    f"Quality gate failed: accuracy {acc:.3f} is below "
-                    f"baseline {baseline:.3f}. Model was not saved.",
+                    "Model not saved — score below baseline. "
+                    "Choose Save anyway next time to keep a weak run.",
                 )
 
+        tags = self._verdict_tags(verdict)
         self.current_result = result
         meta = MODEL_REGISTRY.get(result.model_id)
         model_display = meta.name if meta else result.model_id
         dataset_name = self.current_dataset.name if self.current_dataset else "Unknown"
-        mv = self.registry.register(result, name=model_display)
+        mv = self.registry.register(result, name=model_display, tags=tags)
         pages["evaluate"].add_run(
             result,
             model_display_name=model_display,
@@ -279,6 +278,7 @@ class AppController:
         except Exception as exc:
             logger.warning("Could not load predictor: %s", exc)
 
+        level = Verdict.from_dict(verdict).level
         primary = (
             result.metrics.get("r2")
             or result.metrics.get("f1")
@@ -286,7 +286,35 @@ class AppController:
             or result.metrics.get("silhouette")
         )
         score_txt = f"{primary:.3f}" if isinstance(primary, float) else "done"
-        return True, f"Training complete — {model_display} (score {score_txt})"
+        return True, f"Training complete — {model_display} ({level}, score {score_txt})"
+
+    @staticmethod
+    def _verdict_tags(verdict: dict) -> list[str]:
+        level = str((verdict or {}).get("level") or "")
+        if level in ("weak", "unreliable"):
+            return [level]
+        return []
+
+    def _confirm_save_anyway(self, result, parent) -> bool:
+        metrics = result.metrics or {}
+        if result.task == TaskType.CLASSIFICATION:
+            detail = (
+                f"Accuracy {metrics.get('accuracy', 0):.3f} is below baseline "
+                f"{metrics.get('baseline_score', metrics.get('baseline_accuracy', 0)):.3f}."
+            )
+        else:
+            detail = (
+                f"R²={metrics.get('r2', 0):.3f} is below 0 "
+                "(worse than predicting the mean)."
+            )
+        reply = QMessageBox.question(
+            parent,
+            "Save anyway?",
+            f"{detail}\n\nSave this model anyway?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return reply == QMessageBox.StandardButton.Yes
 
     def validate_training(self, pages, parent) -> bool:
         if not self.current_dataset:

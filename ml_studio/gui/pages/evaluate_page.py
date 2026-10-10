@@ -35,6 +35,7 @@ from ml_studio.gui.widgets.card import Card
 from ml_studio.gui.widgets.empty_state import EmptyState
 from ml_studio.gui.widgets.pill_tabs import PillTabs
 from ml_studio.gui.widgets.stat_card import StatCard
+from ml_studio.gui.widgets.verdict_banner import VerdictBanner
 
 _SKIP_METRIC_KEYS = frozenset({"confusion_matrix", "cluster_profile", "per_class"})
 
@@ -58,6 +59,7 @@ class ExperimentRun:
     y_true: object | None = None
     y_pred: object | None = None
     eval_artifacts: dict = field(default_factory=dict)
+    verdict: dict = field(default_factory=dict)
 
 
 class EvaluatePage(BasePage):
@@ -76,6 +78,8 @@ class EvaluatePage(BasePage):
         self._count_label = QLabel("0 experiments")
         header.addWidget(self._count_label)
         self._layout.addLayout(header)
+        self._verdict_banner = VerdictBanner()
+        self._layout.addWidget(self._verdict_banner)
 
         self._metric_cards = QGridLayout()
         self._primary_card = StatCard("Primary metric", metric_key="r2")
@@ -204,6 +208,11 @@ class EvaluatePage(BasePage):
             y_true=getattr(result, "y_true_holdout", None),
             y_pred=getattr(result, "y_pred_holdout", None),
             eval_artifacts=dict(getattr(result, "eval_artifacts", None) or {}),
+            verdict=dict(
+                getattr(result, "verdict", None)
+                or (result.metrics or {}).get("verdict")
+                or {}
+            ),
         )
         self._runs.insert(0, run)
         self._persist_runs()
@@ -316,6 +325,8 @@ class EvaluatePage(BasePage):
         self._chart_cards = render_charts(
             self._charts_layout, run.eval_artifacts, run.task, self._mode
         )
+        verdict = run.verdict or (run.metrics or {}).get("verdict") or {}
+        self._verdict_banner.set_verdict(verdict)
 
     def _fill_metrics_table(self, metrics: dict, task: str) -> None:
         rows: list[tuple[str, str, object]] = []

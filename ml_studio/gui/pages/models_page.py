@@ -22,6 +22,7 @@ from ml_studio.gui.pages.base_page import BasePage
 from ml_studio.gui.widgets.card import Card
 from ml_studio.gui.widgets.empty_state import EmptyState
 from ml_studio.gui.widgets.search_bar import SearchBar
+from ml_studio.gui.widgets.verdict_banner import VerdictBanner
 
 
 class ModelsPage(BasePage):
@@ -105,6 +106,8 @@ class ModelsPage(BasePage):
         self._btn_export.clicked.connect(self._action_export)
         self._detail.add_widget(self._selection_badge)
         self._detail.add_widget(self._detail_title)
+        self._verdict_banner = VerdictBanner()
+        self._detail.add_widget(self._verdict_banner)
         self._detail.add_widget(self._detail_meta, stretch=1)
         self._detail.add_layout(self._detail_actions)
         splitter.addWidget(self._detail)
@@ -191,6 +194,7 @@ class ModelsPage(BasePage):
         self._selected_model = None
         self._detail_title.setText("No model selected")
         self._detail_meta.setText("Click a row in the table to select a model.")
+        self._verdict_banner.clear()
         self._selection_badge.hide()
         for btn in (self._btn_view, self._btn_compare, self._btn_predict, self._btn_export):
             btn.setEnabled(False)
@@ -223,6 +227,8 @@ class ModelsPage(BasePage):
             f"Version: {self._selected_model.version}\n\n"
             "View opens details. Compare needs 2+ rows (Ctrl+click)."
         )
+        verdict = (self._selected_model.metrics or {}).get("verdict")
+        self._verdict_banner.set_verdict(verdict)
         self._btn_view.setEnabled(True)
         self._btn_predict.setEnabled(True)
         self._btn_export.setEnabled(True)
