@@ -147,6 +147,8 @@ class MainWindow(QMainWindow):
         self._pages["train"]._train_btn.clicked.connect(self._start_training)
         self._pages["train"].train_requested.connect(self._start_training)
         self._pages["train"].automl_requested.connect(self._run_automl)
+        self._pages["train"].automl_model_chosen.connect(self._on_automl_model_chosen)
+        self._pages["train"].automl_tune_best.connect(self._on_automl_tune_best)
         self._pages["models"]._refresh_btn.clicked.connect(
             lambda: self._pages["models"].refresh(self.controller.registry)
         )
@@ -332,27 +334,12 @@ class MainWindow(QMainWindow):
             handler()
 
     def _open_train_for_automl(self) -> None:
-        """Honest AutoML entry: open Train with Optuna suggested, not a fake runner."""
+        """Command palette: open Train Model step and start the AutoML leaderboard."""
         self._navigate("train")
         train = self._pages["train"]
-        idx = train._tune_combo.findText("Optuna")
-        if idx >= 0:
-            try:
-                import optuna  # noqa: F401
-
-                train._tune_combo.setCurrentIndex(idx)
-                train._goto_step(len(train.STEPS) - 2)  # Tune step
-                self._toast.show_message(
-                    "Optuna tuning selected — review model, then Start Training.",
-                    variant="default",
-                )
-            except ImportError:
-                self._toast.show_message(
-                    "Optuna not installed. Open Train wizard and use Grid search or None.",
-                    variant="warning",
-                )
-        else:
-            self._toast.show_message("Opened Train wizard.", variant="default")
+        train.set_quick_leaderboard(True)
+        train._goto_step(2)  # Model step
+        self._run_automl()
 
     def _setup_autosave(self) -> None:
         self._autosave_timer = QTimer(self)
@@ -492,11 +479,21 @@ class MainWindow(QMainWindow):
         if config is None:
             self._toast.show_message("Select target, features, and task first.", variant="warning")
             return
+        from ml_studio.core.training.task import TaskType
         from ml_studio.gui.workers.automl_worker import AutoMLWorker
 
+        if config.task in (TaskType.CLUSTERING, TaskType.ANOMALY_DETECTION):
+            self._toast.show_message(
+                "AutoML leaderboard is for supervised tasks only.",
+                variant="warning",
+            )
+            return
+
+        prep = self._clone_prepare_pipeline()
         worker = AutoMLWorker(
             self.controller.current_dataset.dataframe,
             config,
+            preprocessing=prep,
             max_models=5,
             max_runtime_seconds=180,
         )
@@ -514,28 +511,69 @@ class MainWindow(QMainWindow):
             self._on_worker_finished,
         )
 
+    def _clone_prepare_pipeline(self):
+        from ml_studio.core.pipeline import Pipeline
+
+        prepare = self._pages.get("prepare")
+        if prepare is None or not prepare.pipeline.steps:
+            return None
+        active = [s for s in prepare.pipeline.steps if getattr(s, "enabled", True)]
+        if not active:
+            return None
+        return Pipeline(steps=list(active)).clone_unfitted()
+
     def _on_automl_complete(self, result) -> None:
+        from ml_studio.gui.dialogs.automl_leaderboard import AutoMLLeaderboardDialog
+
         train = self._pages["train"]
         train.set_automl_busy(False)
-        train.show_automl_leaderboard(result.entries)
+        train.show_automl_leaderboard(result.entries, getattr(result, "failures", None))
         self._sidebar.set_run_state("ready")
         if result.best_model_id:
-            from ml_studio.core.training.registry import MODEL_REGISTRY
-
-            meta = MODEL_REGISTRY.get(result.best_model_id)
-            if meta:
-                idx = train._model_combo.findText(meta.name)
-                if idx >= 0:
-                    train._model_combo.setCurrentIndex(idx)
+            train.select_model_id(result.best_model_id)
+            train._goto_step(len(train.STEPS) - 1)
             self._toast.show_message(
-                f"AutoML best: {meta.name if meta else result.best_model_id} — "
-                "review Run step, then Start Training.",
+                f"AutoML best: {result.entries[0].model_name} — "
+                "double-click a row or Start Training.",
                 variant="success",
             )
-            train._goto_step(len(train.STEPS) - 1)
         else:
             self._toast.show_message(
                 "AutoML finished with no successful models.",
+                variant="warning",
+            )
+        dlg = AutoMLLeaderboardDialog(
+            result.entries, getattr(result, "failures", None), parent=self
+        )
+        dlg.model_chosen.connect(self._on_automl_model_chosen)
+        dlg.tune_best_requested.connect(self._on_automl_tune_best)
+        dlg.exec()
+
+    def _on_automl_model_chosen(self, model_id: str) -> None:
+        train = self._pages["train"]
+        if train.select_model_id(model_id):
+            train._goto_step(len(train.STEPS) - 1)
+            self._toast.show_message(
+                f"Selected {train.get_model_name()} — Start Training when ready.",
+                variant="success",
+            )
+
+    def _on_automl_tune_best(self, model_id: str) -> None:
+        train = self._pages["train"]
+        train.select_model_id(model_id)
+        try:
+            import optuna  # noqa: F401
+
+            train.enable_optuna_tune()
+            train._goto_step(len(train.STEPS) - 2)
+            self._toast.show_message(
+                "Optuna selected for the best AutoML model — review trials, then train.",
+                variant="success",
+            )
+        except ImportError:
+            train._goto_step(len(train.STEPS) - 1)
+            self._toast.show_message(
+                "Optuna not installed. Best model selected — use Grid search or None.",
                 variant="warning",
             )
 

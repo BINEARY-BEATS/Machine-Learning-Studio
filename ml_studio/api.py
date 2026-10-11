@@ -287,11 +287,10 @@ class Project:
         """Run AutoML leaderboard then train the best model_id."""
         if not self.dataset or not self.dataset.target_column:
             raise ValueError("Dataset and target must be set")
-        from sklearn.model_selection import train_test_split
-
         from ml_studio.core.training.automl import AutoMLRunner
-        from ml_studio.core.training.data_prep import EncodingBundle
+        from ml_studio.core.training.cv_runner import split_data
         from ml_studio.core.training.task import TaskType
+        from ml_studio.core.training.trainer import TrainingConfig
 
         task_map = {
             "classification": TaskType.CLASSIFICATION,
@@ -308,14 +307,23 @@ class Project:
         df = self.dataset.dataframe
         X = df[features]
         y = df[self.dataset.target_column]
-        X_tr, X_va, y_tr, y_va = train_test_split(X, y, test_size=0.2, random_state=42)
-        enc = EncodingBundle().fit(X_tr, y_tr, task, self.dataset.target_column)
-        runner = AutoMLRunner(task, max_models=max_models)
+        cfg = TrainingConfig(
+            task=task,
+            model_id="logistic_regression",
+            target_column=self.dataset.target_column,
+            feature_columns=features,
+            test_size=0.2,
+            random_state=42,
+        )
+        X_tr, X_va, y_tr, y_va = split_data(X, y, cfg)
+        runner = AutoMLRunner(task, max_models=max_models, random_state=42)
         board = runner.run(
-            enc.transform_features(X_tr),
-            enc.transform_target(y_tr),
-            enc.transform_features(X_va),
-            enc.transform_target(y_va),
+            X_tr,
+            y_tr,
+            preprocessing=None,
+            X_val=X_va,
+            y_val=y_va,
+            target_column=self.dataset.target_column,
         )
         if board.best_model_id:
             return self.train(model_id=board.best_model_id)

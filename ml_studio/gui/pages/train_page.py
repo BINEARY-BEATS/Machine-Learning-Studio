@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -44,6 +45,8 @@ class TrainPage(BasePage):
     ]
     train_requested = pyqtSignal()
     automl_requested = pyqtSignal()
+    automl_model_chosen = pyqtSignal(str)
+    automl_tune_best = pyqtSignal(str)
 
     _LOCKED_ROLES = frozenset({"id", "group", "weight", "time_index", "drop", "target"})
 
@@ -166,14 +169,18 @@ class TrainPage(BasePage):
             key.setObjectName("TextMuted")
             self._summary_form.addRow(key, widget)
 
+        self._quick_leaderboard = QCheckBox("Run quick leaderboard")
+        self._quick_leaderboard.setToolTip(
+            "Compare models with leak-free CV (cheapest first) before training."
+        )
         self._automl_table = QTableWidget()
-        self._automl_table.setColumnCount(5)
+        self._automl_table.setColumnCount(6)
         self._automl_table.setHorizontalHeaderLabels(
-            ["Rank", "Model", "CV score", "Validation", "Time"]
+            ["Rank", "Model", "CV mean±std", "Test score", "Train", "Infer"]
         )
         configure_table_header(
             self._automl_table.horizontalHeader(),
-            contents_cols=(0, 2, 3, 4),
+            contents_cols=(0, 2, 3, 4, 5),
             stretch_cols=(1,),
         )
         self._automl_table.setAlternatingRowColors(True)
@@ -185,6 +192,8 @@ class TrainPage(BasePage):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self._automl_table.setRowCount(0)
+        self._automl_table.cellDoubleClicked.connect(self._on_automl_row_activated)
+        self._last_automl_entries: list = []
 
         panels = [
             self._form_panel("Task type", [("Task", self._task_combo)]),
@@ -226,6 +235,7 @@ class TrainPage(BasePage):
         form.addRow("Test size:", self._test_spin)
         form.addRow("CV folds:", self._cv_spin)
         card.add_layout(form)
+        card.add_widget(self._quick_leaderboard)
         layout.addWidget(card)
         layout.addStretch(1)
         return box
@@ -276,18 +286,24 @@ class TrainPage(BasePage):
         automl_btn.setObjectName("GhostButton")
         automl_btn.setToolTip(
             "Runs in the background (UI stays responsive). "
-            "Compares models with CV, then selects the best for Start Training."
+            "Leak-free CV, cheapest models first; opens a leaderboard dialog."
         )
         automl_btn.clicked.connect(self.automl_requested.emit)
         self._automl_btn = automl_btn
         automl.add_widget(automl_btn)
         self._automl_status = QLabel(
-            "Run AutoML to compare models. Best model is selected automatically."
+            "Run AutoML to compare models. Double-click a row to select it."
         )
         self._automl_status.setObjectName("TextMuted")
         self._automl_status.setWordWrap(True)
         automl.add_widget(self._automl_status)
         automl.add_widget(self._automl_table, stretch=1)
+        tune_best = QPushButton("Tune best with Optuna")
+        tune_best.setObjectName("GhostButton")
+        tune_best.setEnabled(False)
+        tune_best.clicked.connect(self._emit_tune_best)
+        self._automl_tune_btn = tune_best
+        automl.add_widget(tune_best)
 
         inner = QWidget()
         layout = QVBoxLayout(inner)
@@ -314,14 +330,44 @@ class TrainPage(BasePage):
         elif message:
             self._automl_status.setText(message)
 
-    def show_automl_leaderboard(self, entries: list) -> None:
+    def wants_quick_leaderboard(self) -> bool:
+        return bool(self._quick_leaderboard.isChecked())
+
+    def set_quick_leaderboard(self, checked: bool) -> None:
+        self._quick_leaderboard.setChecked(checked)
+
+    def select_model_id(self, model_id: str) -> bool:
+        meta = MODEL_REGISTRY.get(model_id)
+        if meta is None:
+            return False
+        idx = self._model_combo.findText(meta.name)
+        if idx < 0:
+            return False
+        self._model_combo.setCurrentIndex(idx)
+        return True
+
+    def enable_optuna_tune(self) -> None:
+        idx = self._tune_combo.findText("Optuna")
+        if idx >= 0:
+            self._tune_combo.setCurrentIndex(idx)
+
+    def show_automl_leaderboard(self, entries: list, failures: list | None = None) -> None:
+        self._last_automl_entries = list(entries or [])
         self._automl_table.setRowCount(0)
+        self._automl_tune_btn.setEnabled(bool(entries))
         if not entries:
-            self._automl_status.setText("No models completed successfully.")
+            n_fail = len(failures or [])
+            self._automl_status.setText(
+                f"No models completed successfully ({n_fail} failed)."
+                if n_fail
+                else "No models completed successfully."
+            )
             return
         best = entries[0]
+        fail_note = f"  ·  {len(failures)} failed" if failures else ""
         self._automl_status.setText(
-            f"Best: {best.model_name}  ·  CV {best.cv_score:.4f}  ·  ready to Start Training"
+            f"Best: {best.model_name}  ·  CV {best.cv_score:.4f}±{best.cv_std:.4f}"
+            f"{fail_note}  ·  double-click to select"
         )
         self._automl_table.setRowCount(len(entries))
         for i, e in enumerate(entries):
@@ -329,18 +375,32 @@ class TrainPage(BasePage):
             cells = [
                 f"#{e.rank}",
                 e.model_name,
-                f"{e.cv_score:.4f}",
+                f"{e.cv_score:.4f}±{e.cv_std:.4f}",
                 val,
                 f"{e.training_time:.1f}s",
+                f"{e.inference_time * 1000:.1f}ms",
             ]
             for col, text in enumerate(cells):
                 item = QTableWidgetItem(text)
+                item.setData(Qt.ItemDataRole.UserRole, e.model_id)
                 if col != 1:
                     item.setTextAlignment(
                         int(Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter)
                     )
                 self._automl_table.setItem(i, col, item)
         self._automl_table.selectRow(0)
+
+    def _on_automl_row_activated(self, row: int, _col: int) -> None:
+        item = self._automl_table.item(row, 0)
+        if item is None:
+            return
+        mid = item.data(Qt.ItemDataRole.UserRole)
+        if mid:
+            self.automl_model_chosen.emit(str(mid))
+
+    def _emit_tune_best(self) -> None:
+        if self._last_automl_entries:
+            self.automl_tune_best.emit(self._last_automl_entries[0].model_id)
 
     def on_show(self) -> None:
         self._refresh_prepare_label()

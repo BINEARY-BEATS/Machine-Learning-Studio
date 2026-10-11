@@ -447,7 +447,7 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 **Branch:** `feat/f5-pdf-report`  
 **Status:** Done (2026-10-11)  
 **Depends on:** F1, F2  
-**Next:** F6 (AutoML leaderboard)
+**Next:** F6 (done — see below)
 
 ### Problem (context)
 
@@ -471,4 +471,38 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/main_window.py` / `pages/evaluate_page.py` / `pages/models_page.py`
 - `ml_studio/tests/reporting/test_f5_model_report.py` (new)
 - `pyproject.toml` (`report` extra + matplotlib/reportlab in `ml`)
+- `docs/PROGRESS.md`
+
+---
+
+## F6 — AutoML leaderboard in the GUI
+
+**Branch:** `feat/f6-automl-leaderboard`  
+**Status:** Done (2026-10-11)  
+**Depends on:** B1  
+**Next:** TS1 (time-series features) or D1 / A1 as preferred
+
+### Problem (context)
+
+- AutoMLRunner used preprocessed data (leak), invalid silhouette scoring, name→id `__import__` hack, silent skips, and ignored model cost.
+
+### Done
+
+1. Rewrite `AutoMLRunner`: RAW X/y + preprocessing, `cross_val_score_leakfree`, cheapest-first, failures recorded, supervised-only `ValueError`, cancel / max_runtime.
+2. `AutoMLWorker` passes clone of Prepare pipeline and uses `split_data` for holdout test scores.
+3. TrainPage: “Run quick leaderboard” checkbox; table + dialog (CV mean±std, test, times); double-click selects model; “Tune best with Optuna”.
+4. Command palette “Run AutoML…” opens Model step and starts the leaderboard.
+
+### Acceptance checked
+
+- Leaderboard sorted descending; failures recorded not raised; cancel ≤ one model; deterministic `random_state`; cheapest-first candidates.
+
+### Files touched
+
+- `ml_studio/core/training/automl.py`
+- `ml_studio/gui/workers/automl_worker.py`
+- `ml_studio/gui/dialogs/automl_leaderboard.py` (new)
+- `ml_studio/gui/pages/train_page.py` / `main_window.py` / `widgets/command_palette.py`
+- `ml_studio/api.py`
+- `ml_studio/tests/training/test_f6_automl.py` (new)
 - `docs/PROGRESS.md`
