@@ -439,3 +439,36 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/pages/prepare_page.py` / `train_page.py`
 - `ml_studio/tests/training/test_f4_roles.py` (new)
 - `docs/PROGRESS.md`
+
+---
+
+## F5 — PDF model report
+
+**Branch:** `feat/f5-pdf-report`  
+**Status:** Done (2026-10-11)  
+**Depends on:** F1, F2  
+**Next:** F6 (AutoML leaderboard)
+
+### Problem (context)
+
+- No exportable report tying metrics, verdict, charts, and reproducibility into one artifact.
+
+### Done
+
+1. `core/reporting/model_report.py` — A4 PDF via reportlab (lazy import) + matplotlib Agg chart PNGs.
+2. Sections: dataset/task/split/CV, verdict + reasons, metrics vs baseline, charts, top importances, data-quality, reproducibility, limitations.
+3. `gui/workers/report_worker.py` + `gui/report_export.py`; Export report (PDF) on EvaluatePage and ModelsPage; toast on success.
+
+### Acceptance checked
+
+- Classification + regression PDFs > 10 KB, ≥ 2 pages, headless; missing eval_artifacts skips charts without error.
+
+### Files touched
+
+- `ml_studio/core/reporting/model_report.py` (new)
+- `ml_studio/gui/workers/report_worker.py` (new)
+- `ml_studio/gui/report_export.py` (new)
+- `ml_studio/gui/main_window.py` / `pages/evaluate_page.py` / `pages/models_page.py`
+- `ml_studio/tests/reporting/test_f5_model_report.py` (new)
+- `pyproject.toml` (`report` extra + matplotlib/reportlab in `ml`)
+- `docs/PROGRESS.md`

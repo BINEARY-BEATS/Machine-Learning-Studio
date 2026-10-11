@@ -154,11 +154,74 @@ class MainWindow(QMainWindow):
         self._pages["predict"].batch_predict_requested.connect(self._run_batch_predict)
         self._pages["prepare"].preview_requested.connect(self._run_pipeline_preview)
         self._pages["prepare"].roles_changed.connect(self._on_roles_changed)
+        self._pages["evaluate"].report_requested.connect(self._export_evaluate_report)
+        self._pages["models"].report_requested.connect(self._export_models_report)
         self._pages["settings"]._theme_cb.currentTextChanged.connect(self._on_settings_theme)
         self._progress.cancel_requested.connect(self._cancel_active_task)
 
     def _on_roles_changed(self, roles: dict) -> None:
         self.controller.on_roles_changed(roles, self._pages)
+
+    def _export_evaluate_report(self) -> None:
+        from ml_studio.gui.report_export import (
+            choose_report_path,
+            dataset_profile_from_controller,
+            version_from_run,
+        )
+
+        run = self._pages["evaluate"].selected_run()
+        if run is None:
+            self._toast.show_message("Select an experiment first.", variant="warning")
+            return
+        path = choose_report_path(self, run.model_name or "model_report")
+        if path is None:
+            return
+        self._start_report_worker(
+            version_from_run(run),
+            path,
+            eval_artifacts=dict(run.eval_artifacts or {}),
+            verdict=dict(run.verdict or {}),
+            dataset_profile=dataset_profile_from_controller(self.controller),
+        )
+
+    def _export_models_report(self) -> None:
+        from ml_studio.gui.report_export import (
+            choose_report_path,
+            dataset_profile_from_controller,
+            load_eval_artifacts,
+        )
+
+        model = getattr(self._pages["models"], "_selected_model", None)
+        if model is None:
+            self._toast.show_message("Select a model first.", variant="warning")
+            return
+        path = choose_report_path(self, model.name or "model_report")
+        if path is None:
+            return
+        artifacts = load_eval_artifacts(model.artifact_dir)
+        verdict = (model.metrics or {}).get("verdict") or {}
+        self._start_report_worker(
+            model,
+            path,
+            eval_artifacts=artifacts,
+            verdict=verdict,
+            dataset_profile=dataset_profile_from_controller(self.controller),
+        )
+
+    def _start_report_worker(self, model_version, path, **kwargs) -> None:
+        from ml_studio.gui.workers.report_worker import ReportWorker
+
+        worker = ReportWorker(model_version, path, **kwargs)
+        self._progress.begin("Export report", Path(path).name)
+        self.controller.start_worker(
+            worker,
+            on_result=lambda p: self._toast.show_message(
+                f"Report saved: {p}", variant="success"
+            ),
+            progress_cb=self._progress.update,
+            error_cb=lambda e: self._toast.show_message(str(e), variant="danger"),
+            finished_cb=self._progress.end,
+        )
 
     def _cancel_active_task(self) -> None:
         """Dismiss progress immediately; worker interrupt continues in background."""

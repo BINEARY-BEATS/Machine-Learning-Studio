@@ -28,6 +28,8 @@ from ml_studio.gui.widgets.verdict_banner import VerdictBanner
 
 class ModelsPage(BasePage):
     predict_requested = pyqtSignal(str)
+    report_requested = pyqtSignal()
+
     def __init__(self, container, parent=None):
         self._registry = None
         self._models = []
@@ -96,6 +98,7 @@ class ModelsPage(BasePage):
         self._btn_compare = QPushButton("Compare")
         self._btn_predict = QPushButton("Predict")
         self._btn_export = QPushButton("Export")
+        self._btn_report = QPushButton("Export report (PDF)")
         self._btn_rename = QPushButton("Rename")
         self._btn_notes = QPushButton("Notes/Tags")
         self._btn_delete = QPushButton("Delete")
@@ -105,6 +108,7 @@ class ModelsPage(BasePage):
             self._btn_compare,
             self._btn_predict,
             self._btn_export,
+            self._btn_report,
             self._btn_rename,
             self._btn_notes,
             self._btn_delete,
@@ -119,6 +123,7 @@ class ModelsPage(BasePage):
         self._btn_compare.clicked.connect(self._action_compare)
         self._btn_predict.clicked.connect(self._action_predict)
         self._btn_export.clicked.connect(self._action_export)
+        self._btn_report.clicked.connect(self.report_requested.emit)
         self._btn_rename.clicked.connect(self._action_rename)
         self._btn_notes.clicked.connect(self._action_notes)
         self._btn_delete.clicked.connect(self._action_delete)

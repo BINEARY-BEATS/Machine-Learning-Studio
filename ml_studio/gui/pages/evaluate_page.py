@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -39,10 +39,13 @@ _SKIP_METRIC_KEYS = frozenset({"confusion_matrix", "cluster_profile", "per_class
 
 
 class EvaluatePage(BasePage):
+    report_requested = pyqtSignal()
+
     def __init__(self, container, parent=None):
         self._runs: list[ExperimentRun] = []
         self._mode = ThemeMode.LIGHT
         self._chart_cards: list = []
+        self._selected_run: ExperimentRun | None = None
         super().__init__(container, parent)
 
     def _build_ui(self) -> None:
@@ -51,6 +54,11 @@ class EvaluatePage(BasePage):
         title.setObjectName("PageTitle")
         header.addWidget(title)
         header.addStretch()
+        self._btn_report = QPushButton("Export report (PDF)")
+        self._btn_report.setObjectName("GhostButton")
+        self._btn_report.setEnabled(False)
+        self._btn_report.clicked.connect(self.report_requested.emit)
+        header.addWidget(self._btn_report)
         self._count_label = QLabel("0 experiments")
         header.addWidget(self._count_label)
         self._layout.addLayout(header)
@@ -313,6 +321,11 @@ class EvaluatePage(BasePage):
         )
         verdict = run.verdict or (run.metrics or {}).get("verdict") or {}
         self._verdict_banner.set_verdict(verdict)
+        self._selected_run = run
+        self._btn_report.setEnabled(True)
+
+    def selected_run(self) -> ExperimentRun | None:
+        return self._selected_run
 
     def _fill_metrics_table(self, metrics: dict, task: str) -> None:
         rows: list[tuple[str, str, object]] = []
