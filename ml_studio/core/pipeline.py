@@ -63,6 +63,8 @@ class Pipeline(BaseEstimator, TransformerMixin):
     def _validate_roles(self, X: pd.DataFrame) -> None:
         roles = getattr(X, "attrs", {}).get("roles", {})
         for step in self._active_steps():
+            if getattr(step, "reads_protected_columns", False):
+                continue
             for col in getattr(step, "columns", []) or []:
                 role = roles.get(col)
                 if role in ("target", "id", "group", "weight", "time_index") and role != "feature":

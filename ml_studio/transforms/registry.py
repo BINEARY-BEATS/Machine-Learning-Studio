@@ -44,7 +44,7 @@ def _auto_discover():
         _REGISTRY[name] = cls
 
         # Hidden from GUI picker (still constructible via get / clone_unfitted)
-        if name in ("CustomPython", "AutoEncode"):
+        if name in ("CustomPython", "AutoEncode", "DropContext"):
             continue
 
         module_name = cls.__module__.split('.')[-1]
