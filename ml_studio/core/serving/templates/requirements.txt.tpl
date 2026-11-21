@@ -1,0 +1,8 @@
+fastapi>=$FASTAPI_VERSION
+uvicorn>=$UVICORN_VERSION
+scikit-learn==$SKLEARN_VERSION
+pandas==$PANDAS_VERSION
+numpy==$NUMPY_VERSION
+scipy==$SCIPY_VERSION
+joblib==$JOBLIB_VERSION
+pyyaml
