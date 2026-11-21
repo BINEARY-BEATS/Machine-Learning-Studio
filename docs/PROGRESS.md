@@ -717,3 +717,43 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/charts/plots.py`
 - `ml_studio/tests/gui/test_evaluate_predict_polish.py`
 - `docs/PROGRESS.md`
+
+
+---
+
+## A1 — Generate a standalone FastAPI service
+
+**Branch:** `feat/a1-export-api`  
+**Status:** Done (2026-11-21)  
+**Depends on:** B2, TS2  
+**Next:** A2 (GUI: Export, serve locally, QR for the phone)
+
+### Problem (context)
+
+- Registered models could not be exported as a self-contained REST service for the mobile companion app without requiring PyQt6 or the desktop application.
+
+### Done
+
+1. `ml_studio/core/evaluation/local_explain.py` — `top_factors(pipeline, row, k=5)` computing signed feature impacts by replacing each feature with its schema `ref` value (no SHAP dependency).
+2. `ml_studio/core/serving/templates/*.tpl` — `string.Template` files for `app.py`, `requirements.txt`, `Dockerfile` (`python:3.11-slim`, non-root user), `README.md`, and `.env.example`.
+3. `ml_studio/core/serving/export_api.py` — `export_service(model_id, registry, out_dir, api_key=None)` exporting `/health`, `/schema`, `/predict`, `/predict/batch` (max 1000 rows), and `/forecast` (TIME_SERIES only), constant-time `X-API-Key` comparison, 60 req/min/key rate limit, dynamic schema validation returning `422 {"errors":[{"field","message"}]}`, and a vendored minimal `ml_studio` runtime without `PyQt6`.
+4. Added `serve` extra (`fastapi`, `uvicorn`, `httpx`, `qrcode`) to `pyproject.toml`.
+5. Tests: `ml_studio/tests/core/test_a1_export_api.py`.
+
+### Acceptance checked
+
+- `fastapi.testclient` verifies `/health`, `/schema`, `/predict` (valid + `explain=True` + unseen category warning, invalid → `422`, missing key → `401`), `/predict/batch` 1000-row limit, `/forecast` on time-series and `404` on non-TS, `top_factors` sign test, and isolated subprocess execution with `PyQt6` blocked.
+
+### Files touched
+
+- `ml_studio/core/evaluation/local_explain.py` (new)
+- `ml_studio/core/serving/__init__.py` (new)
+- `ml_studio/core/serving/export_api.py` (new)
+- `ml_studio/core/serving/templates/app.py.tpl` (new)
+- `ml_studio/core/serving/templates/Dockerfile.tpl` (new)
+- `ml_studio/core/serving/templates/requirements.txt.tpl` (new)
+- `ml_studio/core/serving/templates/README.md.tpl` (new)
+- `ml_studio/core/serving/templates/env.example.tpl` (new)
+- `pyproject.toml`
+- `ml_studio/tests/core/test_a1_export_api.py` (new)
+- `docs/PROGRESS.md`
