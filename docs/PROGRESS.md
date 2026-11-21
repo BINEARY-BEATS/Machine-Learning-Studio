@@ -682,3 +682,38 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/core/training/cv_runner.py`
 - `ml_studio/tests/core/test_drift.py`
 - `docs/PROGRESS.md`
+
+
+---
+
+## D2 — Drift tab GUI
+
+**Branch:** `feat/d2-drift-gui`  
+**Status:** Done (2026-11-21)  
+**Depends on:** D1  
+**Next:** A1 (Generate a standalone FastAPI service)
+
+### Problem (context)
+
+- `PredictPage` Drift tab used an ad-hoc inline computation requiring an open dataset, had no `DriftWorker`, no status chips, no PSI bar chart or training-vs-new histogram overlay, no CSV+PDF drift report export, and no `"Consider retraining"` card on `alert`.
+
+### Done
+
+1. `ml_studio/gui/workers/drift_worker.py` — `DriftWorker` loading CSV/Parquet off-thread and running `compute_drift` against `pipeline.reference_stats` (or reference DataFrame).
+2. `ml_studio/gui/pages/predict_drift.py` + `charts/plots.py` — severity-sorted table (`Feature`, `PSI`, `KS / Chi² p-value`, `Status` `TagChip`), overall `TagChip`, `drift_psi` bar chart with 0.10/0.25 threshold lines, row-click `drift_hist` overlay chart (training vs new distribution), `"Export drift report"` (CSV + PDF via `core/reporting/drift_report.py`), and `"Consider retraining"` card when `overall == "alert"` with a button that navigates to Train.
+3. Updated `ml_studio/tests/gui/test_evaluate_predict_polish.py`.
+
+### Acceptance checked
+
+- Drift tab populates severity-sorted rows with `TagChip` statuses, shows `"Consider retraining"` card on `alert`, updates the histogram overlay on row click, and exports both CSV and PDF drift reports.
+
+### Files touched
+
+- `ml_studio/gui/pages/predict_drift.py` (new)
+- `ml_studio/gui/workers/drift_worker.py` (new)
+- `ml_studio/core/reporting/drift_report.py` (new)
+- `ml_studio/gui/pages/predict_tabs.py`
+- `ml_studio/gui/pages/predict_page.py`
+- `ml_studio/gui/charts/plots.py`
+- `ml_studio/tests/gui/test_evaluate_predict_polish.py`
+- `docs/PROGRESS.md`
