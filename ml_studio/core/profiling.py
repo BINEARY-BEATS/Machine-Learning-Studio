@@ -90,6 +90,11 @@ _profile_cache = ProfileCache()
 
 
 def profile_dataset(dataset: Dataset, *, use_cache: bool = True) -> DatasetProfile:
+    if use_cache:
+        cached = _profile_cache.get(dataset, "__dataset__", "profile")
+        if cached is not None:
+            dataset.statistics["profile"] = cached
+            return cached
     df = dataset.dataframe
     n_rows = len(df)
     dupes = int(df.duplicated().sum()) if n_rows else 0
@@ -237,9 +242,10 @@ def profile_dataset(dataset: Dataset, *, use_cache: bool = True) -> DatasetProfi
     
     profile.quality_score = max(0.0, quality_score)
     
-    # Attach issues to profile
+    # Attach issues to profile and store in cache
     profile.issues = issues
-    
+    if use_cache:
+        _profile_cache.set(dataset, "__dataset__", "profile", profile)
     return profile
 
 
