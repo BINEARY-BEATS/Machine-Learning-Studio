@@ -506,3 +506,50 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/api.py`
 - `ml_studio/tests/training/test_f6_automl.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## TS1 — Time-series features + chronological training
+
+**Branch:** `feat/ts1-timeseries-features`  
+**Status:** Done (2026-11-21)  
+**Depends on:** B1, F4  
+**Next:** TS2 (forecast engine: backtest, recursive forecast, intervals)
+
+### Problem (context)
+
+- `TIME_SERIES` previously reused regression models without lag, shifted rolling, calendar, or holiday transforms.
+- `timeseries_ready.yaml` referenced `@datetime_month` before `DateParts` had produced it.
+- `TimeSeriesSplit` did not take `gap=horizon`, and raw target columns could not be safely consumed for lag/rolling features without leaking `y_t` into `X_t`.
+
+### Done
+
+1. `ml_studio/transforms/timeseries.py` (+ `ts_common.py`): `LagFeatures`, `RollingStats` (shifted by 1 step so row `t` never sees `y_t`), `CalendarFeatures` (dow, week, month, quarter, is_month_end, is_weekend + cyclical sin/cos), `HolidayFlags(country="PK")` (optional `holidays` package, skips gracefully when not installed), and internal `DropContext`. All sort by `time_index`, are group-aware when `group` exists, store training tail history for contiguous validation/test transforms, drop warm-up rows, and support full `get_schema`/`to_dict`/`from_dict`.
+2. `Trainer` + `cv_runner` + `cv`: sort by `(group_column, time_column)`, chronological tail split, `TimeSeriesSplit(gap=horizon)`, and automatic `DropContext` so target lags/rolling can be computed without leaking raw `y_t` into model features; added `smape`, `mase`, and `seasonal_naive_mase` to time-series metrics.
+3. Updated `recipes/timeseries_ready.yaml` and `@time_index`/`@group` expansion in `core/recipes.py`.
+4. Tests: `ml_studio/tests/training/test_ts1_timeseries.py`.
+
+### Acceptance checked
+
+- Rolling stats at `t` strictly exclude `y_t` (perturbing `y_t` leaves row `t` rolling stats unchanged).
+- Chronological split property (`max(train time) < min(test time)`) holds even on shuffled input.
+- On a synthetic seasonal series, the trained model beats seasonal-naive on MASE (`mase < 1.0` and `mase < seasonal_naive_mase`).
+- All transform JSON round-trip tests and `python scripts/check_rules.py` pass.
+
+### Files touched
+
+- `ml_studio/transforms/timeseries.py` (new)
+- `ml_studio/transforms/ts_common.py` (new)
+- `ml_studio/transforms/registry.py`
+- `ml_studio/core/pipeline.py`
+- `ml_studio/core/recipes.py`
+- `ml_studio/core/training/cv.py`
+- `ml_studio/core/training/cv_runner.py`
+- `ml_studio/core/training/trainer.py`
+- `ml_studio/core/training/tuning.py`
+- `ml_studio/core/evaluation/metrics.py`
+- `ml_studio/app/theme_qss.py`
+- `recipes/timeseries_ready.yaml`
+- `ml_studio/tests/training/test_ts1_timeseries.py` (new)
+- `docs/PROGRESS.md`
