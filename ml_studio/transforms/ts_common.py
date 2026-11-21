@@ -96,18 +96,12 @@ def history_frame(state: dict[str, Any] | None, time_col: str | None) -> pd.Data
     return frame
 
 
-def _contiguous(new_times: pd.Series, hist_times: pd.Series) -> bool:
+def _after_history(new_times: pd.Series, hist_times: pd.Series) -> bool:
+    """True when every row in the new frame starts strictly after the stored train tail."""
     new_t, hist_t = as_time(new_times).dropna(), as_time(hist_times).dropna()
     if not len(new_t) or not len(hist_t):
         return False
-    first_new, last_hist = new_t.min(), hist_t.max()
-    if not first_new > last_hist:
-        return False
-    uniq = pd.Series(np.sort(hist_t.unique()))
-    if len(uniq) < 2:
-        return True
-    step = uniq.diff().dropna().median()
-    return bool((first_new - last_hist) <= step * 1.5)
+    return bool(new_t.min() > hist_t.max())
 
 
 def build_work_frame(
@@ -126,7 +120,7 @@ def build_work_frame(
     src[NEW_FLAG] = True
     src[POS_COL] = np.arange(len(X))
     hist = history_frame(history, time_col)
-    if hist is not None and time_col in X.columns and _contiguous(X[time_col], hist[time_col]):
+    if hist is not None and time_col in X.columns and _after_history(X[time_col], hist[time_col]):
         hist = hist.reindex(columns=need)
         hist[NEW_FLAG] = False
         hist[POS_COL] = -1
