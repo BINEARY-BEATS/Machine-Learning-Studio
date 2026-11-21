@@ -757,3 +757,40 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `pyproject.toml`
 - `ml_studio/tests/core/test_a1_export_api.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## A2 — GUI: Export, serve locally, QR for the phone
+
+**Branch:** `feat/a2-serve-gui`  
+**Status:** Done (2026-11-21)  
+**Depends on:** A1  
+**Next:** M1–M7 (Flutter companion app `ml_studio_mobile`) or E1 / H1–H4
+
+### Problem (context)
+
+- `ModelsPage` could not export a model as a FastAPI service, run a local `uvicorn` server via `QProcess`, or display a mobile QR code with the URL and API key.
+
+### Done
+
+1. `ml_studio/gui/pages/models_serve.py` + `models_page.py`:
+   - Added `"Export as API…"`, `"Serve locally"` (`QProcess` running `python -m uvicorn app:app --host <127.0.0.1|0.0.0.0> --port <free port>`), and `"Stop"` button.
+   - Added status `TagChip` (`Running` / `Stopped`), log output panel, URL + API key fields with `"Copy URL"` and `"Copy Key"` buttons, and a `QPixmap` QR code encoding `{"url","key","name"}`.
+   - Default bind `127.0.0.1`; checkbox `"Allow my phone on this network (0.0.0.0)"` reveals the Wi-Fi warning `"Anyone on your Wi-Fi with the key can call this model."`; includes Windows Firewall hint.
+2. `MainWindow.closeEvent` terminates any running local server process on application exit.
+3. Tests: `ml_studio/tests/gui/test_a2_serve_gui.py`.
+
+### Acceptance checked
+
+- Unit test for QR JSON payload (`{"url","key","name"}`) and `QPixmap` rendering.
+- `QProcess` start/stop lifecycle test with a dummy script.
+- Offscreen GUI test for button enabled states and LAN warning visibility.
+
+### Files touched
+
+- `ml_studio/gui/pages/models_serve.py` (new)
+- `ml_studio/gui/pages/models_page.py`
+- `ml_studio/gui/main_window.py`
+- `ml_studio/tests/gui/test_a2_serve_gui.py` (new)
+- `docs/PROGRESS.md`
