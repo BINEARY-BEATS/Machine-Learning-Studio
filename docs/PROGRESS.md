@@ -553,3 +553,45 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `recipes/timeseries_ready.yaml`
 - `ml_studio/tests/training/test_ts1_timeseries.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## TS2 — Forecast engine: backtest, recursive forecast, intervals
+
+**Branch:** `feat/ts2-forecast-engine`  
+**Status:** Done (2026-11-21)  
+**Depends on:** TS1  
+**Next:** TS3 (Forecast GUI + demo data)
+
+### Problem (context)
+
+- Time-series models lacked multi-step recursive forecasting, walk-forward backtesting, prediction intervals, and history timestamp validation.
+- `InferencePipeline` did not persist `time_column`, `freq`, `target`, `default_horizon`, or backtest/holdout residuals for forecasting at inference time.
+
+### Done
+
+1. `ml_studio/core/forecast/validation.py` — `validate_history` (duplicate timestamps, irregular gap count, minimum history length `max_lag + max_window`), `infer_time_frequency` (`pd.infer_freq` fallback to most common delta), `detect_season_length` (config or autocorrelation peak), `window_metrics` (MAE, RMSE, sMAPE, MASE vs naive and seasonal-naive).
+2. `ml_studio/core/forecast/engine.py` — `backtest(df, config, horizon, n_windows=5, preprocessing=...)` expanding walk-forward backtest; `Forecaster` with recursive multi-step `forecast(history_df, horizon)` feeding each step's prediction into the next step's lag/rolling features, and empirical residual quantile intervals (10/90 default) widened by `sqrt(step)`.
+3. `InferencePipeline` + `ModelRegistry` + `Trainer` — store `time_column`, `freq`, `target`, `default_horizon`, `forecast_residuals`, and `history_tail`; expose `pipeline.forecaster()` and `pipeline.forecast(...)`.
+4. Tests: `ml_studio/tests/training/test_ts2_forecast.py`.
+
+### Acceptance checked
+
+- Synthetic trend + weekly seasonality: walk-forward backtest MASE < 1 vs naive and seasonal-naive; nominal 80% prediction interval coverage in 70–95% range; interval width scales with `sqrt(step)`.
+- Recursive forecast uses previous step predictions in subsequent lag and rolling features (verified with a spy estimator).
+- Duplicate timestamps, irregular gaps (with gap count), and short history raise clear `ValueError`s.
+- `InferencePipeline` round-trips `time_column`, `freq`, `target`, and `default_horizon` through `ModelRegistry`.
+
+### Files touched
+
+- `ml_studio/core/forecast/__init__.py` (new)
+- `ml_studio/core/forecast/validation.py` (new)
+- `ml_studio/core/forecast/engine.py` (new)
+- `ml_studio/core/persistence/serializer.py`
+- `ml_studio/core/persistence/model_registry.py`
+- `ml_studio/core/training/trainer.py`
+- `ml_studio/core/training/cv_runner.py`
+- `ml_studio/transforms/ts_common.py`
+- `ml_studio/tests/training/test_ts2_forecast.py` (new)
+- `docs/PROGRESS.md`
