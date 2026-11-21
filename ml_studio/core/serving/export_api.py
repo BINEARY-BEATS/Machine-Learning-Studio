@@ -154,6 +154,23 @@ def _vendor_minimal_runtime(target_pkg: Path) -> None:
 def _render_service_files(
     dest: Path, mv: ModelVersion, schema: dict[str, Any], api_key: str
 ) -> None:
+    ctx = _build_template_context(mv, schema, api_key)
+    mapping = {
+        "app.py.tpl": "app.py",
+        "requirements.txt.tpl": "requirements.txt",
+        "Dockerfile.tpl": "Dockerfile",
+        "README.md.tpl": "README.md",
+        "env.example.tpl": ".env.example",
+    }
+    for tpl_name, out_name in mapping.items():
+        raw = (_TEMPLATES_DIR / tpl_name).read_text(encoding="utf-8")
+        rendered = Template(raw).safe_substitute(ctx)
+        (dest / out_name).write_text(rendered, encoding="utf-8")
+
+
+def _build_template_context(
+    mv: ModelVersion, schema: dict[str, Any], api_key: str
+) -> dict[str, str]:
     import joblib
     import numpy as np
     import pandas as pd
@@ -161,12 +178,14 @@ def _render_service_files(
     import sklearn
 
     example_feats = {
-        f["name"]: (f.get("example") if f.get("example") is not None else (
-            (f.get("categories") or ["value"])[0] if f["kind"] == "categorical" else 1.0
-        ))
+        f["name"]: (
+            f.get("example")
+            if f.get("example") is not None
+            else ((f.get("categories") or ["value"])[0] if f["kind"] == "categorical" else 1.0)
+        )
         for f in schema.get("features", [])
     }
-    ctx = {
+    return {
         "MODEL_ID": mv.model_id,
         "MODEL_NAME": mv.name or mv.model_id,
         "DEFAULT_API_KEY": api_key,
@@ -182,14 +201,3 @@ def _render_service_files(
         "SCIPY_VERSION": scipy.__version__,
         "JOBLIB_VERSION": joblib.__version__,
     }
-    mapping = {
-        "app.py.tpl": "app.py",
-        "requirements.txt.tpl": "requirements.txt",
-        "Dockerfile.tpl": "Dockerfile",
-        "README.md.tpl": "README.md",
-        "env.example.tpl": ".env.example",
-    }
-    for tpl_name, out_name in mapping.items():
-        raw = (_TEMPLATES_DIR / tpl_name).read_text(encoding="utf-8")
-        rendered = Template(raw).safe_substitute(ctx)
-        (dest / out_name).write_text(rendered, encoding="utf-8")

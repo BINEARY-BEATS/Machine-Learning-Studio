@@ -1,0 +1,14 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: check-rules
+        name: ML Studio coding rules check
+        entry: python scripts/check_rules.py
+        language: system
+        pass_filenames: false

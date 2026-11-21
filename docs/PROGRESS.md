@@ -879,3 +879,45 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/project_session.py`
 - `ml_studio/tests/core/test_h1_security.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## H2 — Packaging + CI
+
+**Branch:** `chore/h2-packaging-ci`  
+**Status:** Done (2026-11-21)  
+**Depends on:** —  
+**Next:** H3 (Release + README + `--selftest`)
+
+### Problem (context)
+
+- `pyproject.toml` missed `PyYAML`, `statsmodels`, `sqlalchemy`, and `pyarrow` in core dependencies and lacked `io`, `serve`, `report`, `all` extras; redundant `requirements-*.txt` files existed.
+- `.gitignore` ignored `ml_studio/tests/gui/test_main_window_extra.py` and `test_models_page.py`.
+- `scripts/check_rules.py` scanned only `SLICE1_FILES`.
+- No GitHub Actions CI matrix or `.pre-commit-config.yaml` existed.
+
+### Done
+
+1. `pyproject.toml` — added `PyYAML`, `statsmodels`, `sqlalchemy`, `pyarrow`, `pyqtgraph` to core `dependencies`; defined `ml`, `io`, `serve`, `report`, `dev`, `all` extras; removed legacy `requirements*.txt` files; set measured coverage threshold `fail_under = 78` (measured core coverage: `79.6%`).
+2. `.gitignore` — unignored `test_main_window_extra.py` and `test_models_page.py`; kept `!examples/*.csv` and `!ml_studio/tests/fixtures/**`.
+3. `scripts/check_rules.py` — scans all Python files under `ml_studio/` (excluding `tests/`) for hex colors outside theme tokens, banned tokens, and file/function/class size limits (with explicit legacy whitelist).
+4. Added `.github/workflows/ci.yml` (`ubuntu-latest` + `windows-latest`, Python `3.10`–`3.12`, `QT_QPA_PLATFORM=offscreen`, `xvfb` on Linux, `pip install -e ".[all,dev]"`, `scripts/check_rules.py`, `pytest --cov`).
+5. Added `.pre-commit-config.yaml` (`ruff`, `ruff-format`, `check_rules`).
+
+### Acceptance checked
+
+- All 308 non-GUI tests pass (0 failures) with `statsmodels` installed and test spy transforms excluded from `transforms/registry.py`.
+- `python scripts/check_rules.py` passes across the entire `ml_studio/` package.
+
+### Files touched
+
+- `pyproject.toml`
+- `.gitignore`
+- `scripts/check_rules.py`
+- `ml_studio/transforms/registry.py`
+- `ml_studio/core/serving/export_api.py`
+- `.github/workflows/ci.yml` (new)
+- `.pre-commit-config.yaml` (new)
+- Removed `requirements.txt`, `requirements-core.txt`, `requirements-dev.txt`, `requirements-ml-extras.txt`
+- `docs/PROGRESS.md`
