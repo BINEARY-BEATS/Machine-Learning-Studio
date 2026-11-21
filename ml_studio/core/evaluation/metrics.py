@@ -34,6 +34,8 @@ def compute_metrics(
     y_proba=None,
     X=None,
     model=None,
+    y_train=None,
+    season_length: int = 7,
 ) -> dict[str, Any]:
     if task == TaskType.REGRESSION:
         return _regression_metrics(y_true, y_pred)
@@ -44,8 +46,29 @@ def compute_metrics(
     if task == TaskType.ANOMALY_DETECTION:
         return _anomaly_metrics(y_pred, X=X, model=model)
     if task == TaskType.TIME_SERIES:
-        return _regression_metrics(y_true, y_pred)
+        return _timeseries_metrics(y_true, y_pred, y_train=y_train, season_length=season_length)
     return {}
+
+
+def _timeseries_metrics(y_true, y_pred, y_train=None, season_length: int = 7) -> dict[str, Any]:
+    metrics = _regression_metrics(y_true, y_pred)
+    yt = np.asarray(y_true, dtype=float)
+    yp = np.asarray(y_pred, dtype=float)
+    denom = np.abs(yt) + np.abs(yp)
+    smape = np.where(denom > 1e-12, 2.0 * np.abs(yt - yp) / denom, 0.0)
+    metrics["smape"] = float(np.mean(smape))
+    if y_train is not None and len(y_train) > 1:
+        ytr = np.asarray(y_train, dtype=float)
+        m = max(1, int(season_length or 1))
+        if len(ytr) <= m:
+            m = 1
+        scale = float(np.mean(np.abs(ytr[m:] - ytr[:-m])))
+        if scale > 1e-12:
+            metrics["mase"] = float(metrics["mae"] / scale)
+            naive_pred = np.resize(ytr[-m:], len(yt))
+            metrics["seasonal_naive_mae"] = float(mean_absolute_error(yt, naive_pred))
+            metrics["seasonal_naive_mase"] = float(metrics["seasonal_naive_mae"] / scale)
+    return metrics
 
 
 def _regression_metrics(y_true, y_pred) -> dict[str, Any]:

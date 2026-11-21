@@ -21,6 +21,7 @@ from ml_studio.core.training.cv_runner import (
     cross_val_score_leakfree,
     fit_preprocessing,
     fit_with_weights,
+    prepare_time_series_inputs,
     split_data,
 )
 from ml_studio.core.training.data_prep import EncodingBundle
@@ -48,6 +49,8 @@ class TrainingConfig:
     group_column: str | None = None
     weight_column: str | None = None
     time_column: str | None = None
+    horizon: int = 0
+    season_length: int = 7
 
 
 @dataclass
@@ -92,41 +95,40 @@ class Trainer:
         experiment_id = str(uuid.uuid4())
         self._check_cancel()
         self._emit(
-            progress_callback,
-            5,
-            f"Loaded {len(df):,} rows, {len(config.feature_columns)} features, "
-            f"target '{config.target_column}'",
+            progress_callback, 5,
+            f"Loaded {len(df):,} rows, {len(config.feature_columns)} features, target '{config.target_column}'",
         )
-        input_cols = list(config.feature_columns)
+        X_raw, y_loaded, preprocessing, schema_cols = prepare_time_series_inputs(
+            df, config, preprocessing
+        )
         roles = roles_map_for_training(
-            input_cols,
-            target=config.target_column,
-            group=config.group_column,
-            weight=config.weight_column,
-            time_col=config.time_column,
+            schema_cols, target=config.target_column, group=config.group_column,
+            weight=config.weight_column, time_col=config.time_column,
         )
-        X_raw = apply_roles_attrs(df[input_cols].copy(), roles)
-        y_raw = None if config.task in _UNSUPERVISED else df[config.target_column].copy()
-        groups = optional_series(df, config.group_column)
-        weights = optional_series(df, config.weight_column)
-        times = optional_series(df, config.time_column)
+        X_raw = apply_roles_attrs(X_raw, roles)
+        y_raw = None if config.task in _UNSUPERVISED else y_loaded
+        groups, weights, times = _aligned_aux(df, config, X_raw.index)
         bundles = self._prepare_splits(
-            X_raw, y_raw, config, preprocessing, progress_callback, groups, weights, times
+            X_raw, y_raw, config, preprocessing, progress_callback, groups, weights, times,
+            schema_cols=schema_cols,
         )
         params = self._resolve_params(config, bundles, preprocessing, progress_callback)
         return self._finish(
-            experiment_id, start, config, preprocessing, params, bundles, input_cols,
+            experiment_id, start, config, preprocessing, params, bundles, schema_cols,
             progress_callback,
         )
 
-    def _prepare_splits(self, X_raw, y_raw, config, preprocessing, cb, groups, weights, times):
+    def _prepare_splits(
+        self, X_raw, y_raw, config, preprocessing, cb, groups, weights, times, schema_cols=None
+    ):
         X_tr_r, X_te_r, y_tr_r, y_te_r = self._split(
             X_raw, y_raw, config, cb, groups=groups, times=times
         )
         roles = dict((getattr(X_raw, "attrs", None) or {}).get("roles") or {})
         X_tr_r = apply_roles_attrs(X_tr_r, roles)
         X_te_r = apply_roles_attrs(X_te_r, roles) if len(X_te_r) else X_te_r
-        schema = build_feature_schema(X_tr_r) if len(X_tr_r) else {}
+        s_cols = [c for c in (schema_cols or list(X_tr_r.columns)) if c in X_tr_r.columns]
+        schema = build_feature_schema(X_tr_r[s_cols]) if len(X_tr_r) else {}
         fitted, X_tr, y_tr, X_te, y_te = self._prepare(
             preprocessing, X_tr_r, y_tr_r, X_te_r, y_te_r, cb
         )
@@ -181,29 +183,28 @@ class Trainer:
             model, name, config, preprocessing, params, b, cb
         )
         y_proba = self._predict_proba(model, config.task, b)
-        metrics = self._compute_metrics(
-            config.task, model, b, preds, y_eval, y_proba
-        )
+        metrics = self._compute_metrics(config, model, b, preds, y_eval, y_proba)
         artifacts = self._build_artifacts(config, model, b, preds, y_eval, y_proba)
         self._emit_done(cb, metrics)
+        return self._build_result(
+            experiment_id, start, config, model, b, input_cols, metrics, cv_arr,
+            preds, y_eval, artifacts,
+        )
+
+    def _build_result(
+        self, experiment_id, start, config, model, b, input_cols, metrics, cv_arr,
+        preds, y_eval, artifacts,
+    ) -> TrainingResult:
         cv_scores = {}
         if len(cv_arr):
             cv_scores = {"mean": float(np.mean(cv_arr)), "std": float(np.std(cv_arr))}
         result = TrainingResult(
-            experiment_id=experiment_id,
-            model_id=config.model_id,
-            task=config.task,
-            metrics=metrics,
-            cv_scores=cv_scores,
-            training_duration=time.time() - start,
-            estimator=model,
-            preprocessing=b["fitted_prep"],
-            feature_columns=b["feature_columns"],
-            target_column=config.target_column,
-            train_size=len(b["X_train"]),
-            test_size=len(b["X_test"]) if len(b["X_test"]) else 0,
-            encoding=b["encoding"],
-            input_feature_columns=input_cols,
+            experiment_id=experiment_id, model_id=config.model_id, task=config.task,
+            metrics=metrics, cv_scores=cv_scores, training_duration=time.time() - start,
+            estimator=model, preprocessing=b["fitted_prep"],
+            feature_columns=b["feature_columns"], target_column=config.target_column,
+            train_size=len(b["X_train"]), test_size=len(b["X_test"]) if len(b["X_test"]) else 0,
+            encoding=b["encoding"], input_feature_columns=input_cols,
             target_classes=b.get("target_classes"),
             feature_schema=b.get("feature_schema") or {},
             y_true_holdout=y_eval,
@@ -212,8 +213,7 @@ class Trainer:
         )
         from ml_studio.core.evaluation.verdict import build_verdict
 
-        verdict = build_verdict(result)
-        result.verdict = verdict.to_dict()
+        result.verdict = build_verdict(result).to_dict()
         metrics["verdict"] = result.verdict
         return result
 
@@ -285,41 +285,27 @@ class Trainer:
         has_time = bool(config.time_column) or config.is_time_series
         n_groups = int(groups.nunique()) if groups is not None else None
         cv = recommend_cv_strategy(
-            config.task,
-            len(X_raw),
-            n_classes=n_classes,
-            has_groups=groups is not None,
-            is_time_series=has_time,
-            n_splits=config.cv_splits,
-            n_groups=n_groups,
+            config.task, len(X_raw), n_classes=n_classes, has_groups=groups is not None,
+            is_time_series=has_time, n_splits=config.cv_splits, n_groups=n_groups,
+            gap=int(getattr(config, "horizon", 0) or 0),
         )
         scoring = scoring_for_task(config.task)
         n_folds = getattr(cv, "n_splits", config.cv_splits)
         self._emit(
-            cb,
-            40,
+            cb, 40,
             f"Cross-validation ({type(cv).__name__}, {n_folds} folds, scoring={scoring}) "
             f"on {len(X_raw):,} training rows…",
         )
         self._check_cancel()
-
-        def factory():
-            return get_model(config.model_id, **params)
-
         return cross_val_score_leakfree(
-            factory,
-            preprocessing,
-            X_raw,
-            y_raw,
-            cv,
-            scoring,
-            task=config.task,
-            target_column=config.target_column or "",
-            groups=groups,
-            sample_weight=bundles.get("weights_train_raw"),
+            lambda: get_model(config.model_id, **params), preprocessing, X_raw, y_raw,
+            cv, scoring, task=config.task, target_column=config.target_column or "",
+            groups=groups, sample_weight=bundles.get("weights_train_raw"),
         )
 
-    def _compute_metrics(self, task, model, bundles, preds, y_test, y_proba=None):
+    def _compute_metrics(self, config, model, bundles, preds, y_test, y_proba=None):
+        task = config.task if isinstance(config, TrainingConfig) else config
+        season = getattr(config, "season_length", 7) if isinstance(config, TrainingConfig) else 7
         from ml_studio.core.evaluation.metrics import compute_metrics
         from ml_studio.core.evaluation.verdict import (
             compute_baseline_score,
@@ -330,7 +316,10 @@ class Trainer:
         X_train, y_train = bundles["X_train"], bundles["y_train"]
         if task in _UNSUPERVISED:
             return compute_metrics(task, y_true=None, y_pred=preds, X=X_train, model=model)
-        metrics = compute_metrics(task, y_true=y_test, y_pred=preds, y_proba=y_proba)
+        metrics = compute_metrics(
+            task, y_true=y_test, y_pred=preds, y_proba=y_proba,
+            y_train=bundles.get("y_train_raw"), season_length=season,
+        )
         X_test = bundles.get("X_test")
         metrics["baseline_score"] = compute_baseline_score(
             task, X_train, y_train, X_test, y_test
@@ -387,6 +376,14 @@ class Trainer:
             return
         primary = metrics.get("r2") or metrics.get("f1") or metrics.get("accuracy") or metrics.get("silhouette")
         cb(100, f"Training complete — primary score: {primary:.4f}" if isinstance(primary, float) else "Training complete — primary score: done")
+
+
+def _aligned_aux(df: pd.DataFrame, config: TrainingConfig, index):
+    out = []
+    for name in (config.group_column, config.weight_column, config.time_column):
+        s = optional_series(df, name)
+        out.append(s.loc[index] if s is not None else None)
+    return tuple(out)
 
 
 def _dropna_xy(X, y):

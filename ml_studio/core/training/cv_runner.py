@@ -55,9 +55,7 @@ def split_data(
     is_ts = bool(getattr(config, "is_time_series", False))
     task = getattr(config, "task", None)
     if is_ts or task == TaskType.TIME_SERIES:
-        return train_test_split(
-            X, y, test_size=config.test_size, random_state=config.random_state, shuffle=False
-        )
+        return _tail_split(X, y, float(config.test_size))
     stratify = None
     if task == TaskType.CLASSIFICATION and y is not None:
         counts = y.value_counts()
@@ -71,9 +69,47 @@ def split_data(
 def _chronological_split(X, y, time_index, test_size: float):
     ordered = time_index.loc[X.index].sort_values(kind="mergesort").index
     Xo, yo = X.loc[ordered], y.loc[ordered]
-    n_test = max(1, int(round(len(Xo) * test_size)))
-    n_train = max(1, len(Xo) - n_test)
-    return Xo.iloc[:n_train], Xo.iloc[n_train:], yo.iloc[:n_train], yo.iloc[n_train:]
+    return _tail_split(Xo, yo, test_size)
+
+
+def _tail_split(X: pd.DataFrame, y: pd.Series, test_size: float):
+    n_test = max(1, int(round(len(X) * float(test_size))))
+    n_train = max(1, len(X) - n_test)
+    return X.iloc[:n_train], X.iloc[n_train:], y.iloc[:n_train], y.iloc[n_train:]
+
+
+def prepare_time_series_inputs(
+    df: pd.DataFrame, config: Any, preprocessing: Pipeline | None
+) -> tuple[pd.DataFrame, pd.Series | None, Pipeline | None, list[str]]:
+    """Order rows by time (per group), attach context columns for TS steps, append DropContext."""
+    steps = [s for s in (preprocessing.steps if preprocessing else []) if getattr(s, "enabled", True)]
+    has_ts_step = any(getattr(s, "is_time_series_transform", False) for s in steps)
+    is_ts = config.task == TaskType.TIME_SERIES or config.is_time_series or bool(config.time_column)
+    work = df
+    if is_ts or has_ts_step:
+        t_col = config.time_column or next(
+            (c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])), None
+        )
+        keys = [c for c in (config.group_column, t_col) if c and c in df.columns]
+        if keys:
+            work = df.sort_values(keys, kind="mergesort")
+    cols, extra = list(config.feature_columns), []
+    if has_ts_step:
+        for col in (config.time_column, config.group_column):
+            if col and col in work.columns and col not in cols:
+                cols.append(col)
+                extra.append(col)
+        if any(getattr(s, "uses_value_history", False) and (not s.columns or config.target_column in s.columns) for s in steps):
+            if config.target_column in work.columns and config.target_column not in cols:
+                cols.append(config.target_column)
+                extra.append(config.target_column)
+    prep = preprocessing
+    if extra and prep is not None:
+        from ml_studio.transforms.timeseries import DropContext
+
+        prep = prep.clone_unfitted().add(DropContext(columns=extra))
+    y = None if config.target_column not in work.columns else work[config.target_column].copy()
+    return work[cols].copy(), y, prep, list(config.feature_columns)
 
 
 def _group_split(X, y, groups, test_size: float, random_state: int):

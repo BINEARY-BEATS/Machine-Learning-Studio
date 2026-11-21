@@ -66,8 +66,9 @@ def maybe_tune(
         config.task,
         len(X_raw),
         n_classes=n_classes,
-        is_time_series=config.is_time_series,
+        is_time_series=bool(getattr(config, "time_column", None)) or config.is_time_series,
         n_splits=min(config.cv_splits, 3),
+        gap=int(getattr(config, "horizon", 0) or 0),
     )
     scoring = scoring_for_task(config.task)
     if config.tune_method == "optuna":

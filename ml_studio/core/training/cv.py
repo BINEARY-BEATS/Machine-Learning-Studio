@@ -20,9 +20,13 @@ def recommend_cv_strategy(
     is_time_series: bool = False,
     n_splits: int = 5,
     n_groups: int | None = None,
+    gap: int = 0,
 ):
     if is_time_series or task == TaskType.TIME_SERIES:
-        return TimeSeriesSplit(n_splits=n_splits)
+        safe_gap = max(0, int(gap or 0))
+        if n_samples > 0 and safe_gap >= max(1, n_samples // (n_splits + 1)):
+            safe_gap = max(0, (n_samples // (n_splits + 1)) - 1)
+        return TimeSeriesSplit(n_splits=n_splits, gap=safe_gap)
     if has_groups and (n_groups is None or n_groups >= 2):
         g_splits = n_splits if n_groups is None else min(n_splits, n_groups)
         return GroupKFold(n_splits=max(2, g_splits))
