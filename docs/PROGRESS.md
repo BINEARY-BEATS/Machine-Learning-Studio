@@ -834,3 +834,48 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/pages/predict_tabs.py`
 - `ml_studio/tests/core/test_e1_explainer.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## H1 — Security hardening
+
+**Branch:** `fix/h1-security`  
+**Status:** Done (2026-11-21)  
+**Depends on:** —  
+**Next:** H2 (Packaging + CI)
+
+### Problem (context)
+
+- `Dataset.source` could persist database URLs containing plaintext passwords into `meta.json` and logs.
+- `session_io` fell back to `joblib` (pickle) for DataFrames; model artifacts had no SHA-256 integrity manifest before `joblib.load`.
+- `ProjectManager.open_project` left a `.{stem}_cache` directory next to the project file and did not validate archive member paths against zip-slip.
+- `LocalFileSource` SQLite loader did not validate `self.table` against `sqlite_master` before interpolating SQL.
+
+### Done
+
+1. `ml_studio/core/security.py` — `mask_url(url)` (`user:***@host`), `sha256_file`, `verify_sha256`, `safe_extract_zip` (zip-slip protection), and `PICKLE_TRUST_WARNING`.
+2. `Dataset.to_dict` and `load_dataset_from_url` mask credentials in persisted `source` and logs while keeping raw URI in memory (`_raw_source_uri`).
+3. `session_io`: dataset persistence uses Parquet with fallback to `data.csv.gz` (never `joblib`).
+4. `InferencePipeline.save`/`load`: writes `sha256` manifest in `metadata.json` and verifies it before `joblib.load` (refusing tampered pickles); `open_project_dialog` displays the pickle trust prompt.
+5. `ProjectManager.open_project`: extracts via `tempfile.TemporaryDirectory` + `safe_extract_zip` and cleans up automatically.
+6. `LocalFileSource._resolve_table`: validates SQLite table names against `sqlite_master`.
+7. Tests: `ml_studio/tests/core/test_h1_security.py`.
+
+### Acceptance checked
+
+- All 5 security regression tests in `test_h1_security.py` plus 23 existing persistence/ingestion/export tests pass.
+
+### Files touched
+
+- `ml_studio/core/security.py` (new)
+- `ml_studio/core/dataset.py`
+- `ml_studio/core/ingestion.py`
+- `ml_studio/core/persistence/session_io.py`
+- `ml_studio/core/persistence/serializer.py`
+- `ml_studio/core/persistence/registry_paths.py`
+- `ml_studio/core/project_manager.py`
+- `ml_studio/core/serving/export_api.py`
+- `ml_studio/gui/project_session.py`
+- `ml_studio/tests/core/test_h1_security.py` (new)
+- `docs/PROGRESS.md`
