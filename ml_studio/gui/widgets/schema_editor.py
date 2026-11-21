@@ -1,4 +1,4 @@
-﻿"""Editable column schema table with role pickers."""
+"""Editable column schema table with role pickers."""
 
 from __future__ import annotations
 

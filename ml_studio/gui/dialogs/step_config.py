@@ -1,4 +1,4 @@
-﻿import json
+import json
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
                             QLineEdit, QSpinBox, QDoubleSpinBox, QCheckBox, 
                             QComboBox, QPushButton, QFormLayout, QWidget, QScrollArea, QListWidget, QListWidgetItem, QGroupBox)

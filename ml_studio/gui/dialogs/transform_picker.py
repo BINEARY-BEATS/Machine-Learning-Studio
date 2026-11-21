@@ -1,4 +1,4 @@
-﻿from PyQt6.QtWidgets import QDialog, QVBoxLayout, QListWidget, QLineEdit, QPushButton, QHBoxLayout, QListWidgetItem
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QListWidget, QLineEdit, QPushButton, QHBoxLayout, QListWidgetItem
 from PyQt6.QtCore import Qt
 from ml_studio.transforms.registry import list_all
 

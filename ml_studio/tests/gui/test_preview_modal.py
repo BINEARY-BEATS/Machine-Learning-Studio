@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 import pandas as pd
 from PyQt6.QtWidgets import QLabel
 from ml_studio.core.pipeline import Pipeline

@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from PyQt6.QtCore import Qt
 from ml_studio.gui.dialogs.transform_picker import TransformPickerDialog
 from ml_studio.gui.dialogs.step_config import StepConfigDialog, MultiSelectWidget

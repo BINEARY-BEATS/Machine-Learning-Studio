@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from ml_studio.gui.widgets.pipeline_step import PipelineStepWidget
 from ml_studio.transforms.registry import get as get_transform
 

@@ -958,3 +958,47 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `README.md`
 - `ROADMAP.md` (new, replaces `REFACTOR_PLAN.md`)
 - `docs/PROGRESS.md`
+
+
+---
+
+## H4 — Cleanup (no behavior change)
+
+**Branch:** `chore/h4-cleanup`  
+**Status:** Done (2026-11-21)  
+**Depends on:** H1–H3  
+**Next:** All Desktop phases (B1–B8, F1–F6, TS1–TS3, D1–D2, A1–A2, E1, H1–H4) complete!
+
+### Problem (context)
+
+- Unused legacy `assets/styles.qss` and duplicate `THEMES_DIR` definition (`app/paths.py` vs `app/theme.py`).
+- UTF-8 BOMs in `step_config.py`, `transform_picker.py`, `preview_modal.py`, `schema_editor.py`, and 9 GUI test files.
+- `ProfileCache` and `use_cache` in `profiling.py` were unwired; `profile_dataset` and `ProfilingWorker` both called `detect_quality_issues`.
+- `__import__("PyQt6.QtGui", ...)` / `__import__("pandas")` / `__import__("uuid")` hacks in `data_page.py`, `evaluate_page.py`, `models_page.py`, and `session_io.py`.
+
+### Done
+
+1. Deleted `assets/styles.qss`; `app/theme.py` imports `THEMES_DIR` from `app/paths.py`.
+2. Stripped UTF-8 BOMs from all 13 affected source and test files.
+3. Wired `_profile_cache` with `dataset.cache_key` in `profile_dataset(dataset, use_cache=True)` and eliminated the duplicate `detect_quality_issues` call in `ProfilingWorker` and `DataPage._populate_profile`.
+4. Replaced `__import__` hacks with standard top-level imports (`QColor`, `pd`, `uuid`).
+
+### Acceptance checked
+
+- 0 UTF-8 BOMs and 0 `__import__` hacks remain in `ml_studio/`.
+- `python scripts/check_rules.py` and all profiling/GUI/core tests pass.
+
+### Files touched
+
+- Removed `assets/styles.qss`
+- `ml_studio/app/theme.py`
+- `ml_studio/core/profiling.py`
+- `ml_studio/core/persistence/session_io.py`
+- `ml_studio/gui/workers/profiling_worker.py`
+- `ml_studio/gui/pages/data_page.py`
+- `ml_studio/gui/pages/evaluate_page.py`
+- `ml_studio/gui/pages/models_page.py`
+- `ml_studio/gui/dialogs/preview_modal.py`, `step_config.py`, `transform_picker.py`
+- `ml_studio/gui/widgets/schema_editor.py`
+- `ml_studio/tests/gui/test_*.py` (9 files stripped of UTF-8 BOM + `test_profiling_worker.py` updated)
+- `ROADMAP.md`, `docs/PROGRESS.md`

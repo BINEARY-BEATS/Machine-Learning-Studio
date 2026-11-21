@@ -34,4 +34,4 @@ This roadmap tracks the transformation of Machine Learning Studio into a **trust
 | **Phase 8 — Hardening** | `H1` | Security: URL password masking, SHA-256 pickle manifest, zip-slip guard, SQLite table whitelist | **Done** |
 | **Phase 8 — Hardening** | `H2` | Unified `pyproject.toml`, full-repo `scripts/check_rules.py`, pre-commit, GitHub Actions CI | **Done** |
 | **Phase 8 — Hardening** | `H3` | PyInstaller spec (`packaging/ml_studio.spec`), release workflow, `--selftest`, README & ROADMAP | **Done** |
-| **Phase 8 — Hardening** | `H4` | Codebase cleanup (BOM removal, legacy QSS/theme dedup, `ProfileCache` wiring, normal imports) | **In Progress / Done** |
+| **Phase 8 — Hardening** | `H4` | Codebase cleanup (BOM removal, legacy QSS/theme dedup, `ProfileCache` wiring, normal imports) | **Done** |

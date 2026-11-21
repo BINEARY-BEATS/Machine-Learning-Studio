@@ -1,4 +1,4 @@
-﻿from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QScrollArea, QWidget
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QScrollArea, QWidget
 
 
 class PreviewModal(QDialog):

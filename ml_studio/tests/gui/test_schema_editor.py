@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from ml_studio.gui.widgets.schema_editor import SchemaEditor
 from ml_studio.core.schema import ColumnSchema, ColumnKind, ColumnRole
 

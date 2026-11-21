@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from unittest.mock import MagicMock
 from ml_studio.gui.shell.status_bar import AppStatusBar
 

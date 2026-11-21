@@ -68,30 +68,32 @@
     
 
     QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
-        background-color: #141A1C;
-        border: 1px solid #2A3538;
-        border-radius: 2px;
-        padding: 8px 12px;
-        color: #E8EEF0;
-        selection-background-color: #134E4A;
+        background-color: #141A1C; border: 1px solid #2A3538;
+        border-radius: 2px; padding: 8px 12px;
+        color: #E8EEF0; selection-background-color: #134E4A;
     }
     QLineEdit:focus, QComboBox:focus { border-color: #2DD4BF; }
+    QLineEdit[error="true"], QComboBox[error="true"] {
+        border: 1px solid #F87171; background-color: #141A1C;
+    }
+    QLabel#ValidationError { color: #F87171; font-size: 12px; }
+    QProgressBar#ClassProbBar {
+        background-color: #1A2226; border: 1px solid #2A3538;
+        border-radius: 2px; text-align: center; color: #E8EEF0; min-height: 18px;
+    }
+    QProgressBar#ClassProbBar::chunk {
+        background-color: #2DD4BF; border-radius: 2px;
+    }
+    
+
     QLineEdit#SearchBar {
-        background-color: #1A2226;
-        border: 1px solid #1F282C;
-        border-radius: 9999px;
-        padding: 8px 16px;
-        padding-left: 32px;
+        background-color: #1A2226; border: 1px solid #1F282C;
+        border-radius: 9999px; padding: 8px 16px; padding-left: 32px;
     }
-    QLineEdit#SearchBar:focus {
-        border-color: #2DD4BF;
-        background-color: #141A1C;
-    }
+    QLineEdit#SearchBar:focus { border-color: #2DD4BF; background-color: #141A1C; }
     QComboBox QAbstractItemView {
-        background-color: #141A1C;
-        color: #E8EEF0;
-        selection-background-color: #2DD4BF;
-        selection-color: #0C1012;
+        background-color: #141A1C; color: #E8EEF0;
+        selection-background-color: #2DD4BF; selection-color: #0C1012;
     }
     
 
@@ -220,99 +222,67 @@
     
 
     #LoadingOverlay { background-color: #0C10128C; }
-    #TopBar {
-        background-color: #141A1C;
-        border-bottom: 1px solid #2A3538;
-    }
+    #TopBar { background-color: #141A1C; border-bottom: 1px solid #2A3538; }
     #Breadcrumb { color: #8B9A9E; font-size: 12px; }
     #ProjectName {
-        background-color: #1A2226;
-        border: 1px solid #1F282C;
-        border-radius: 2px;
-        padding: 4px 8px;
+        background-color: #1A2226; border: 1px solid #1F282C;
+        border-radius: 2px; padding: 4px 8px;
     }
     #NavSection {
-        color: #8B9A9E;
-        font-size: 10px;
-        font-weight: 700;
+        color: #8B9A9E; font-size: 10px; font-weight: 700;
         padding: 8px 12px 4px;
     }
-    #StatusChip {
-        color: #8B9A9E;
-        font-size: 11px;
-        padding-left: 12px;
-    }
+    #StatusChip { color: #8B9A9E; font-size: 11px; padding-left: 12px; }
     #ErrorBanner {
-        color: #F87171;
-        background-color: #1A2226;
-        border: 1px solid #F87171;
-        border-radius: 4px;
-        padding: 12px;
+        color: #F87171; background-color: #1A2226;
+        border: 1px solid #F87171; border-radius: 4px; padding: 12px;
     }
+    #DangerText { color: #F87171; }
+    #SuccessText { color: #4ADE80; }
+    #WarningText { color: #FBBF24; }
+    #SectionHeader { font-weight: 700; font-size: 14px; color: #E8EEF0; }
+    #BoldLabel { font-weight: 700; color: #E8EEF0; }
+    #TaskProgressPanel { background-color: #0C10128C; }
+    
+
     QPushButton#PillTab {
-        background-color: #1A2226;
-        border: 1px solid #1F282C;
-        border-radius: 4px;
-        padding: 8px 16px;
-        color: #8B9A9E;
+        background-color: #1A2226; border: 1px solid #1F282C;
+        border-radius: 4px; padding: 8px 16px; color: #8B9A9E;
     }
     QPushButton#PillTab[active="true"] {
-        background-color: #134E4A;
-        border-color: #2DD4BF;
-        color: #2DD4BF;
-        font-weight: 600;
+        background-color: #134E4A; border-color: #2DD4BF;
+        color: #2DD4BF; font-weight: 600;
     }
     QPushButton#StepButton {
-        background-color: #1A2226;
-        border: 1px solid #1F282C;
-        border-radius: 4px;
-        padding: 4px 12px;
-        color: #8B9A9E;
-        font-size: 11px;
+        background-color: #1A2226; border: 1px solid #1F282C;
+        border-radius: 4px; padding: 4px 12px;
+        color: #8B9A9E; font-size: 11px;
     }
     QPushButton#StepButton[stepState="active"] {
-        background-color: #2DD4BF;
-        color: #0C1012;
-        border-color: #2DD4BF;
+        background-color: #2DD4BF; color: #0C1012; border-color: #2DD4BF;
     }
-    QPushButton#StepButton[stepState="done"] {
-        border-color: #4ADE80;
-        color: #4ADE80;
-    }
+    QPushButton#StepButton[stepState="done"] { border-color: #4ADE80; color: #4ADE80; }
+    
+
     #NavButton {
-        text-align: left;
-        padding: 8px 12px;
-        border: none;
-        border-left: 3px solid transparent;
-        border-radius: 0px;
-        background: transparent;
-        color: #8B9A9E;
+        text-align: left; padding: 8px 12px; border: none;
+        border-left: 3px solid transparent; border-radius: 0px;
+        background: transparent; color: #8B9A9E;
     }
-    #NavButton:hover {
-        background-color: #1A2226;
-        color: #E8EEF0;
-    }
+    #NavButton:hover { background-color: #1A2226; color: #E8EEF0; }
     #NavButton[active="true"] {
-        background-color: #134E4A;
-        border-left: 3px solid #2DD4BF;
-        color: #2DD4BF;
-        font-weight: 600;
+        background-color: #134E4A; border-left: 3px solid #2DD4BF;
+        color: #2DD4BF; font-weight: 600;
     }
     #SidebarTitle {
-        font-size: 14px;
-        font-weight: 700;
-        color: #E8EEF0;
-        letter-spacing: 0.5px;
+        font-size: 14px; font-weight: 700; color: #E8EEF0; letter-spacing: 0.5px;
     }
+    
+
     #RunStateChip {
-        font-family: Consolas, 'Cascadia Mono', monospace;
-        font-size: 10px;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 2px;
-        border: 1px solid #2A3538;
-        color: #8B9A9E;
-        background-color: #1A2226;
+        font-family: Consolas, 'Cascadia Mono', monospace; font-size: 10px;
+        font-weight: 600; padding: 2px 8px; border-radius: 2px;
+        border: 1px solid #2A3538; color: #8B9A9E; background-color: #1A2226;
     }
     #RunStateChip[runState="idle"] { color: #8B9A9E; }
     #RunStateChip[runState="profiling"] { color: #22D3EE; border-color: #22D3EE; }
@@ -321,18 +291,11 @@
     #RunStateChip[runState="ready"] { color: #4ADE80; border-color: #4ADE80; }
     #MonoMetric {
         font-family: Consolas, 'Cascadia Mono', monospace;
-        font-size: 13px;
-        font-weight: 600;
-        color: #E8EEF0;
+        font-size: 13px; font-weight: 600; color: #E8EEF0;
     }
-    #ReadinessRow {
-        padding: 8px 0;
-        border-bottom: 1px solid #1F282C;
-    }
+    #ReadinessRow { padding: 8px 0; border-bottom: 1px solid #1F282C; }
     QDialog, QListWidget {
-        background-color: #141A1C;
-        color: #E8EEF0;
-        border: 1px solid #2A3538;
-        border-radius: 4px;
+        background-color: #141A1C; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 4px;
     }
     
