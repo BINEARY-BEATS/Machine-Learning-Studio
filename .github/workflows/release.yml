@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies + PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[all,dev]" pyinstaller
+
+      - name: Run offscreen selftest
+        run: python -m ml_studio.main --selftest
+
+      - name: Build Windows --onedir bundle
+        run: pyinstaller packaging/ml_studio.spec --noconfirm
+
+      - name: Package ZIP + SHA-256 checksum
+        shell: pwsh
+        run: |
+          $ver = python -c "import ml_studio; print(ml_studio.__version__)"
+          $zipName = "MLStudio-$ver-windows-x64.zip"
+          Compress-Archive -Path "dist/MLStudio-$ver/*" -DestinationPath "dist/$zipName" -Force
+          $hash = (Get-FileHash "dist/$zipName" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Out-File -FilePath "dist/$zipName.sha256" -Encoding utf8
+
+      - name: Upload Release Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.sha256

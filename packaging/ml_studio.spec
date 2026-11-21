@@ -1,0 +1,78 @@
+# -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller --onedir build specification for Machine Learning Studio."""
+
+from pathlib import Path
+import ml_studio
+
+ROOT = Path(SPECPATH).resolve().parent
+VERSION = ml_studio.__version__
+ICON_PATH = ROOT / "assets" / "icons" / "ai.ico"
+
+datas = [
+    (str(ROOT / "ml_studio" / "assets"), "ml_studio/assets"),
+    (str(ROOT / "ml_studio" / "core" / "serving" / "templates"), "ml_studio/core/serving/templates"),
+    (str(ROOT / "recipes"), "recipes"),
+    (str(ROOT / "examples"), "examples"),
+]
+
+hiddenimports = [
+    "sklearn",
+    "sklearn.ensemble",
+    "sklearn.linear_model",
+    "sklearn.tree",
+    "sklearn.neighbors",
+    "sklearn.svm",
+    "sklearn.cluster",
+    "sklearn.mixture",
+    "sklearn.naive_bayes",
+    "sklearn.neural_network",
+    "scipy",
+    "scipy.stats",
+    "scipy.special",
+    "pandas",
+    "pyarrow",
+    "pyarrow.parquet",
+    "statsmodels",
+    "sqlalchemy",
+    "yaml",
+    "pyqtgraph",
+]
+
+a = Analysis(
+    [str(ROOT / "ml_studio" / "main.py")],
+    pathex=[str(ROOT)],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=["tkinter"],
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="MLStudio",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=False,
+    icon=str(ICON_PATH) if ICON_PATH.exists() else None,
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name=f"MLStudio-{VERSION}",
+)
