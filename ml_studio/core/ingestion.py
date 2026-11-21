@@ -241,12 +241,16 @@ class LocalFileSource(DataSource):
         tables = list_tables(self.path)
         if meta is not None:
             meta.tables = tables
+        if not tables:
+            raise ValueError("SQLite database has no tables")
         if self.table:
+            if self.table not in tables:
+                raise ValueError(
+                    f"Invalid SQLite table '{self.table}'; allowed tables from sqlite_master: {tables}"
+                )
             if meta is not None:
                 meta.table = self.table
             return self.table
-        if not tables:
-            raise ValueError("SQLite database has no tables")
         if meta is not None:
             meta.table = tables[0]
         return tables[0]
@@ -354,20 +358,31 @@ def load_dataset_from_url(
     sample: bool = True,
     query: str = "SELECT * FROM mytable",
 ) -> Dataset:
+    from ml_studio.core.security import mask_url
+
+    masked = mask_url(url)
     if url.startswith(("sqlite://", "postgresql://", "mysql://", "snowflake://")):
         df = SqlSource(url, query).load(sample=sample)
-        ds = Dataset(name=name or "sql_query", source=url, source_type=DataSourceType.SQL)
+        ds = Dataset(
+            name=name or "sql_query",
+            source=masked,
+            source_type=DataSourceType.SQL,
+            _raw_source_uri=url,
+        )
         ds.set_dataframe(df, reason="import_sql")
         if sample and len(df) == _ROW_LIMIT:
             ds.is_sampled = True
+        logger.info("Loaded SQL dataset '%s' from %s", ds.name, masked)
         return ds
     df = RemoteFileSource(url).load(sample=sample)
     ds = Dataset(
         name=name or Path(urlparse(url).path).stem or "remote",
-        source=url,
+        source=masked,
         source_type=DataSourceType.REMOTE,
+        _raw_source_uri=url,
     )
     ds.set_dataframe(df, reason="import_remote")
     if sample and len(df) == _ROW_LIMIT:
         ds.is_sampled = True
+    logger.info("Loaded remote dataset '%s' from %s", ds.name, masked)
     return ds

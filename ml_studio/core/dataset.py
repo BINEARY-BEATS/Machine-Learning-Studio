@@ -51,6 +51,7 @@ class Dataset:
     modified_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     target_column: str | None = None
     is_sampled: bool = False
+    _raw_source_uri: str = field(default="", repr=False)
 
     @property
     def dataframe(self) -> pd.DataFrame:
@@ -94,10 +95,12 @@ class Dataset:
         return child
 
     def to_dict(self) -> dict[str, Any]:
+        from ml_studio.core.security import mask_url
+
         return {
             "id": self.id,
             "name": self.name,
-            "source": self.source,
+            "source": mask_url(self.source),
             "source_type": self.source_type.value,
             "version": self.version,
             "schema_id": self.schema_id,
