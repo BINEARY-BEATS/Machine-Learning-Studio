@@ -70,6 +70,8 @@ def _build_plot(kind: str, data: dict, mode: ThemeMode, title: str) -> QWidget:
         "importance": _importance_plot,
         "backtest": _backtest_plot,
         "forecast": _forecast_plot,
+        "drift_psi": _drift_psi_plot,
+        "drift_hist": _drift_hist_plot,
     }
     fn = builders.get(kind)
     if fn is None or not data:
@@ -313,3 +315,45 @@ def charts_for_artifacts(
         c.bind("importance", artifacts["importance"])
         cards.append(c)
     return cards
+
+
+
+def _drift_psi_plot(pg, data: dict, mode: ThemeMode, title: str) -> QWidget:
+    feats = list(data.get("features") or [])[:25]
+    psis = [float(v or 0.0) for v in (data.get("psis") or [])[:25]]
+    if not feats:
+        return _fallback("Run drift analysis to view PSI per feature")
+    pw = pg.PlotWidget(title=title or "PSI per feature")
+    _style_plot(pw, mode)
+    y = np.arange(len(feats), dtype=float)
+    bar = pg.BarGraphItem(
+        x0=0, y=y, height=0.6, width=psis, brush=color_token(mode, "primary"),
+    )
+    pw.addItem(bar)
+    pw.addLine(x=0.10, pen=pg.mkPen(color_token(mode, "warning"), width=1))
+    pw.addLine(x=0.25, pen=pg.mkPen(color_token(mode, "danger"), width=1))
+    pw.getAxis("left").setTicks([[(i, feats[i]) for i in range(len(feats))]])
+    pw.setLabel("bottom", "PSI")
+    return pw
+
+
+def _drift_hist_plot(pg, data: dict, mode: ThemeMode, title: str) -> QWidget:
+    bins = list(data.get("bins") or [])
+    ref_w = [float(v) for v in (data.get("ref_weights") or [])]
+    new_w = [float(v) for v in (data.get("new_weights") or [])]
+    if not bins or not ref_w:
+        return _fallback("Click a feature row to overlay training vs new distributions")
+    pw = pg.PlotWidget(title=title or f"Distribution overlay: {data.get('name', '')}")
+    _style_plot(pw, mode)
+    x = np.arange(len(bins), dtype=float)
+    b_ref = pg.BarGraphItem(
+        x=x - 0.18, height=ref_w, width=0.34, brush=color_token(mode, "info"),
+    )
+    b_new = pg.BarGraphItem(
+        x=x + 0.18, height=new_w, width=0.34, brush=color_token(mode, "warning"),
+    )
+    pw.addItem(b_ref)
+    pw.addItem(b_new)
+    pw.getAxis("bottom").setTicks([[(i, str(bins[i])[:12]) for i in range(len(bins))]])
+    pw.setLabel("left", "Share")
+    return pw

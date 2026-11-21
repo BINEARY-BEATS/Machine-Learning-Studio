@@ -91,6 +91,10 @@ class PredictPage(BasePage):
         self._tabs.set_theme_mode(mode)
         if hasattr(self, "_forecast_chart"):
             self._forecast_chart.set_theme_mode(mode)
+        if hasattr(self, "_drift_psi_chart"):
+            self._drift_psi_chart.set_theme_mode(mode)
+        if hasattr(self, "_drift_hist_chart"):
+            self._drift_hist_chart.set_theme_mode(mode)
 
     def _goto_train(self) -> None:
         win = self.window()
@@ -247,8 +251,8 @@ class PredictPage(BasePage):
     def _pick_drift_file(self) -> None:
         pick_drift_file(self)
 
-    def _run_drift(self) -> None:
-        run_drift(self)
+    def _run_drift(self, batch_df=None):
+        return run_drift(self, batch_df=batch_df)
 
     def _run_importance(self) -> None:
         run_importance(self)

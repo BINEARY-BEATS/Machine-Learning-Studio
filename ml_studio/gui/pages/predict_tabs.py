@@ -19,6 +19,13 @@ from PyQt6.QtWidgets import (
 )
 
 from ml_studio.gui.layout_utils import constrain_primary_button, configure_table_header
+from ml_studio.gui.pages.predict_drift import (
+    build_drift_tab,
+    export_drift_report,
+    on_drift_row_clicked,
+    pick_drift_file,
+    run_drift,
+)
 from ml_studio.gui.widgets.card import Card
 
 
@@ -54,94 +61,6 @@ def build_explain_tab(page) -> QWidget:
     card.add_widget(page._explain_status)
     layout.addWidget(card, 1)
     return box
-
-
-def build_drift_tab(page) -> QWidget:
-    box = QWidget()
-    layout = QVBoxLayout(box)
-    card = Card("Drift monitoring")
-    hint = QLabel(
-        "Compare a batch file to the training feature distribution (PSI / KS). "
-        "Requires a bound model and a CSV/Parquet with the same feature columns."
-    )
-    hint.setWordWrap(True)
-    card.add_widget(hint)
-    row = QHBoxLayout()
-    page._drift_path = QLineEdit()
-    page._drift_path.setPlaceholderText("Path to batch file…")
-    pick = QPushButton("Browse")
-    pick.setObjectName("GhostButton")
-    pick.clicked.connect(page._pick_drift_file)
-    run = QPushButton("Compute drift")
-    run.setObjectName("PrimaryButton")
-    constrain_primary_button(run)
-    run.clicked.connect(page._run_drift)
-    row.addWidget(page._drift_path, 1)
-    row.addWidget(pick)
-    row.addWidget(run)
-    card.add_layout(row)
-    page._drift_table = QTableWidget()
-    page._drift_table.setColumnCount(4)
-    page._drift_table.setHorizontalHeaderLabels(["Column", "PSI", "KS", "Status"])
-    configure_table_header(
-        page._drift_table.horizontalHeader(), contents_cols=(1, 2, 3), stretch_cols=(0,)
-    )
-    card.add_widget(page._drift_table, stretch=1)
-    page._drift_status = QLabel("")
-    page._drift_status.setObjectName("MonoMetric")
-    card.add_widget(page._drift_status)
-    layout.addWidget(card, 1)
-    return box
-
-
-def pick_drift_file(page) -> None:
-    path, _ = QFileDialog.getOpenFileName(
-        page, "Drift batch file", str(Path.home()), "Data (*.csv *.parquet)"
-    )
-    if path:
-        page._drift_path.setText(path)
-
-
-def run_drift(page) -> None:
-    if not page._predictor:
-        QMessageBox.warning(page, "Drift", "Bind a trained model first.")
-        return
-    path = page._drift_path.text().strip()
-    if not path:
-        QMessageBox.warning(page, "Drift", "Choose a batch file.")
-        return
-    try:
-        from ml_studio.core.evaluation.drift import drift_report
-
-        win = page.window()
-        controller = getattr(win, "controller", None)
-        if controller is None or controller.current_dataset is None:
-            QMessageBox.warning(page, "Drift", "Load the training dataset for reference.")
-            return
-        ref = controller.current_dataset.dataframe
-        p = Path(path)
-        cur = pd.read_csv(p) if p.suffix.lower() == ".csv" else pd.read_parquet(p)
-        cols = list(
-            getattr(page._predictor.pipeline, "input_feature_columns", None) or page._features
-        )
-        report = drift_report(ref, cur, columns=[c for c in cols if c in ref.columns])
-        page._drift_status.setText(
-            f"Overall: {report['overall'].upper()}  ·  "
-            f"{report['n_drift']} drift / {report['n_shift']} shift / {report['n_columns']} cols"
-        )
-        rows = report["columns"]
-        page._drift_table.setRowCount(len(rows))
-        for i, r in enumerate(rows):
-            page._drift_table.setItem(i, 0, QTableWidgetItem(r["column"]))
-            page._drift_table.setItem(
-                i, 1, QTableWidgetItem("—" if r["psi"] is None else f"{r['psi']:.4f}")
-            )
-            page._drift_table.setItem(
-                i, 2, QTableWidgetItem("—" if r["ks"] is None else f"{r['ks']:.4f}")
-            )
-            page._drift_table.setItem(i, 3, QTableWidgetItem(r["status"]))
-    except Exception as exc:
-        QMessageBox.critical(page, "Drift failed", str(exc))
 
 
 def run_importance(page) -> None:
