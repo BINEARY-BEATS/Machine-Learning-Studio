@@ -19,7 +19,7 @@ logger = get_logger("session_io")
 SESSION_FILE = "session.json"
 DATASET_META = "datasets/meta.json"
 DATASET_PARQUET = "datasets/data.parquet"
-DATASET_JOBLIB = "datasets/data.joblib"
+DATASET_CSV_GZ = "datasets/data.csv.gz"
 PIPELINE_FILE = "pipelines/prepare.json"
 EXPERIMENTS_FILE = "experiments/experiments.json"
 MODELS_DIR = "models"
@@ -140,25 +140,21 @@ def _write_dataframe(staging: Path, df: pd.DataFrame) -> str:
         df.to_parquet(parquet_path, index=False)
         return "parquet"
     except Exception as exc:
-        logger.info("Parquet save unavailable (%s); using joblib", exc)
-        import joblib
-
-        joblib.dump(df, staging / DATASET_JOBLIB)
-        return "joblib"
+        logger.info("Parquet save unavailable (%s); falling back to gzip CSV (no joblib)", exc)
+        df.to_csv(staging / DATASET_CSV_GZ, index=False, compression="gzip")
+        return "csv.gz"
 
 
 def _read_dataframe(extract_dir: Path, fmt: str | None) -> pd.DataFrame | None:
     parquet_path = extract_dir / DATASET_PARQUET
-    joblib_path = extract_dir / DATASET_JOBLIB
+    csv_gz_path = extract_dir / DATASET_CSV_GZ
 
     if fmt == "parquet" or (fmt is None and parquet_path.exists()):
         if parquet_path.exists():
             return pd.read_parquet(parquet_path)
-    if fmt == "joblib" or joblib_path.exists():
-        if joblib_path.exists():
-            import joblib
-
-            return joblib.load(joblib_path)
+    if fmt == "csv.gz" or csv_gz_path.exists():
+        if csv_gz_path.exists():
+            return pd.read_csv(csv_gz_path, compression="gzip")
     if parquet_path.exists():
         return pd.read_parquet(parquet_path)
     return None

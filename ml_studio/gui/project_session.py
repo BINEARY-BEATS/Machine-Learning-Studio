@@ -13,10 +13,22 @@ logger = get_logger("project_session")
 
 
 def open_project_dialog(controller, parent, pages=None) -> bool:
+    from PyQt6.QtWidgets import QMessageBox
+    from ml_studio.core.security import PICKLE_TRUST_WARNING
+
     path, _ = QFileDialog.getOpenFileName(
         parent, "Open Project", str(Path.home()), "ML Studio Project (*.mlstudio)"
     )
     if not path:
+        return False
+    reply = QMessageBox.question(
+        parent,
+        "Trust project archive",
+        f"{PICKLE_TRUST_WARNING}\n\nOpen '{Path(path).name}'?",
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.Yes,
+    )
+    if reply == QMessageBox.StandardButton.No:
         return False
     project = controller.container.project_manager.open_project(Path(path))
     controller.bind_registry_to_project()

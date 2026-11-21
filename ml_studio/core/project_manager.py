@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Callable
@@ -11,13 +12,13 @@ from typing import Callable
 from ml_studio.app.config import AppConfig
 from ml_studio.app.logger import get_logger
 from ml_studio.core.persistence.registry_paths import (
-    project_cache_dir,
     resolve_registry_dir,
     scratch_models_dir,
 )
 from ml_studio.core.persistence.session_io import read_session, write_session
 from ml_studio.core.pipeline import Pipeline
 from ml_studio.core.project import Project, ProjectMetadata
+from ml_studio.core.security import safe_extract_zip
 
 logger = get_logger("project_manager")
 
@@ -59,10 +60,11 @@ class ProjectManager:
             raise FileNotFoundError(f"Project not found: {path}")
         if path.suffix != self.config.project_extension:
             raise ValueError(f"Expected {self.config.project_extension} file")
-        extract_dir = _extract_project(path)
-        manifest = _load_manifest(extract_dir, self.SUPPORTED_FORMAT_VERSION)
-        project = Project(metadata=ProjectMetadata.from_dict(manifest), path=path)
-        _apply_session(project, extract_dir)
+        with tempfile.TemporaryDirectory(prefix="mlstudio_open_") as tmp_str:
+            extract_dir = safe_extract_zip(path, Path(tmp_str))
+            manifest = _load_manifest(extract_dir, self.SUPPORTED_FORMAT_VERSION)
+            project = Project(metadata=ProjectMetadata.from_dict(manifest), path=path)
+            _apply_session(project, extract_dir)
         project.mark_clean()
         self.current = project
         self._add_recent(path)
@@ -95,10 +97,12 @@ class ProjectManager:
             else list(self.current.experiment_runs or [])
         )
         staging = self._write_staging(save_path, live_registry, runs)
-        _zip_dir(staging, save_path)
-        shutil.rmtree(staging)
+        try:
+            _zip_dir(staging, save_path)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
 
-        cache_models = _sync_models_cache(live_registry, project_cache_dir(save_path) / "models")
+        cache_models = _sync_models_cache(live_registry, scratch_models_dir(self.current.metadata.id))
         self.current.path = save_path
         self.current.models_dir = cache_models
         self.current.experiment_runs = runs
@@ -171,16 +175,6 @@ def _sync_models_cache(live_registry: Path | None, cache_models: Path) -> Path:
     return cache_models
 
 
-def _extract_project(path: Path) -> Path:
-    extract_dir = path.parent / f".{path.stem}_cache"
-    if extract_dir.exists():
-        shutil.rmtree(extract_dir)
-    extract_dir.mkdir(parents=True)
-    with zipfile.ZipFile(path, "r") as zf:
-        zf.extractall(extract_dir)
-    return extract_dir
-
-
 def _load_manifest(extract_dir: Path, supported: int) -> dict:
     manifest_path = extract_dir / MANIFEST
     if not manifest_path.exists():
@@ -197,15 +191,17 @@ def _load_manifest(extract_dir: Path, supported: int) -> dict:
 
 
 def _apply_session(project: Project, extract_dir: Path) -> None:
+    target_models = scratch_models_dir(project.metadata.id)
     try:
         session = read_session(extract_dir)
         project.dataset = session.get("dataset")
         project.pipeline = session.get("pipeline") or Pipeline()
         project.schema_overrides = session.get("schema_overrides") or {}
         project.experiment_runs = list(session.get("experiment_runs") or [])
-        project.models_dir = session.get("models_dir") or (extract_dir / "models")
+        extracted_models = session.get("models_dir") or (extract_dir / "models")
+        project.models_dir = _sync_models_cache(extracted_models, target_models)
     except Exception as exc:
         logger.warning("Could not fully restore session from %s: %s", project.path, exc)
         project.pipeline = Pipeline()
-        project.models_dir = extract_dir / "models"
-        project.models_dir.mkdir(parents=True, exist_ok=True)
+        target_models.mkdir(parents=True, exist_ok=True)
+        project.models_dir = target_models

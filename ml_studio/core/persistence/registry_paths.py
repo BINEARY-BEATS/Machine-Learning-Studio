@@ -17,9 +17,9 @@ def project_cache_dir(project_path: Path) -> Path:
 
 
 def resolve_registry_dir(project: Project | None) -> Path:
-    """Live registry: project cache/models when saved, else scratch/<id>/models."""
+    """Live registry: project.models_dir when set, else scratch/<id>/models."""
     if project is None:
         return Path.home() / ".mlstudio" / "models"
-    if project.path is not None:
-        return project_cache_dir(project.path) / "models"
+    if getattr(project, "models_dir", None) is not None:
+        return Path(project.models_dir)
     return scratch_models_dir(project.metadata.id)

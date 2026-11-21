@@ -144,10 +144,13 @@ class InferencePipeline:
         return decode_predictions(preds, classes)
 
     def save(self, directory: Path) -> Path:
+        from ml_studio.core.security import sha256_file
+
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         artifact_path = directory / "pipeline.joblib"
         joblib.dump(self, artifact_path)
+        digest = sha256_file(artifact_path)
         meta = {
             "feature_columns": self.feature_columns,
             "input_feature_columns": self.input_feature_columns,
@@ -164,6 +167,7 @@ class InferencePipeline:
             "target": self.target_column,
             "default_horizon": self.default_horizon,
             "has_reference_stats": bool(self.reference_stats),
+            "sha256": digest,
         }
         with (directory / "metadata.json").open("w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2, default=str)
@@ -171,7 +175,15 @@ class InferencePipeline:
 
     @classmethod
     def load(cls, directory: Path) -> InferencePipeline:
-        return joblib.load(Path(directory) / "pipeline.joblib")
+        from ml_studio.core.security import verify_sha256
+
+        directory = Path(directory)
+        artifact_path = directory / "pipeline.joblib"
+        meta_path = directory / "metadata.json"
+        if meta_path.exists():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            verify_sha256(artifact_path, meta.get("sha256"))
+        return joblib.load(artifact_path)
 
 
 @dataclass

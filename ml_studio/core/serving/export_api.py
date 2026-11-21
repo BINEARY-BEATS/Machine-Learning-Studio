@@ -20,6 +20,7 @@ _VENDORED_FILES = (
     "app/logger.py",
     "core/pipeline.py",
     "core/schema.py",
+    "core/security.py",
     "core/serialization.py",
     "core/session_schema.py",
     "core/persistence/serializer.py",
@@ -114,10 +115,19 @@ def export_service(
 def _write_model_bundle(
     model_dir: Path, mv: ModelVersion, pipeline: InferencePipeline, schema: dict[str, Any]
 ) -> None:
-    pipeline.save(model_dir)
+    from ml_studio.core.security import sha256_file
+
+    artifact_path = pipeline.save(model_dir)
     meta_path = model_dir / "metadata.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-    meta.update({"model_id": mv.model_id, "name": mv.name or mv.model_id, "version": mv.version})
+    meta.update(
+        {
+            "model_id": mv.model_id,
+            "name": mv.name or mv.model_id,
+            "version": mv.version,
+            "sha256": sha256_file(artifact_path),
+        }
+    )
     meta_path.write_text(json.dumps(to_jsonable(meta), indent=2), encoding="utf-8")
     (model_dir / "schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
 
