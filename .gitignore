@@ -39,6 +39,8 @@ integration_output.txt
 
 # Temp / Test Data
 *.csv
+!examples/*.csv
+!ml_studio/tests/fixtures/**
 *.parquet
 *.feather
 *.json

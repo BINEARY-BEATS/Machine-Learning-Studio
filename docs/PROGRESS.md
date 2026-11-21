@@ -595,3 +595,53 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/transforms/ts_common.py`
 - `ml_studio/tests/training/test_ts2_forecast.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## TS3 — Forecast GUI + demo data
+
+**Branch:** `feat/ts3-forecast-gui`  
+**Status:** Done (2026-11-21)  
+**Depends on:** TS1, TS2  
+**Next:** D1 (Core drift engine)
+
+### Problem (context)
+
+- `TrainPage` did not enforce a `time_index` role for `TIME_SERIES` or expose `horizon` / `backtest_windows` spinboxes.
+- `EvaluatePage` had no walk-forward `Backtest` tab.
+- `PredictPage` had no `Forecast` tab / `ForecastWorker` for running recursive forecasts with intervals and CSV export.
+- No reproducible daily sales demo dataset existed in `examples/`.
+
+### Done
+
+1. `TrainPage`: requires a `time_index` role when `TIME_SERIES` is selected; added `Forecast horizon` and `Backtest windows` spinboxes on the Model step and included them in the Training summary card (`Forecast` row).
+2. `Trainer` + `cv_runner`: runs walk-forward `backtest` when `config.task == TaskType.TIME_SERIES` and attaches `eval_artifacts["backtest"]`.
+3. `EvaluatePage` + `evaluate_charts.py` + `charts/plots.py`: added `Backtest` PillTab with per-window metrics table and actual-vs-predicted walk-forward chart.
+4. `PredictPage` + `predict_forecast.py` + `gui/workers/forecast_worker.py`: added `Forecast` PillTab with horizon spinbox, optional fresh history CSV upload (defaults to training tail), `ForecastWorker`, PyQtGraph 3-series plot (`History`, `Forecast`, `80% Interval`), forecast table, and `Export CSV`.
+5. `scripts/make_demo_data.py` + `examples/sales_demo.csv` + `.gitignore` (`!examples/*.csv`): 730-day retail sales series with weekly + yearly seasonality, promotions, and Eid/holiday bumps.
+6. Tests: `ml_studio/tests/gui/test_ts3_forecast_gui.py`.
+
+### Acceptance checked
+
+- Offscreen GUI test binds a `Forecaster`, runs forecast for horizon=12, verifies the PyQtGraph plot has the 3 named series (`History`, `80% Interval`, `Forecast`), and verifies CSV export writes `horizon` rows.
+- `TrainPage` blocks `TIME_SERIES` when `time_index` role is missing and unlocks once assigned; `EvaluatePage` renders backtest windows.
+
+### Files touched
+
+- `ml_studio/gui/pages/train_page.py`
+- `ml_studio/gui/pages/evaluate_page.py`
+- `ml_studio/gui/pages/evaluate_charts.py`
+- `ml_studio/gui/pages/predict_page.py`
+- `ml_studio/gui/pages/predict_forecast.py` (new)
+- `ml_studio/gui/workers/forecast_worker.py` (new)
+- `ml_studio/gui/workers/training_worker.py`
+- `ml_studio/gui/charts/plots.py`
+- `ml_studio/core/training/data_prep.py`
+- `ml_studio/core/training/trainer.py`
+- `ml_studio/core/training/cv_runner.py`
+- `scripts/make_demo_data.py` (new)
+- `examples/sales_demo.csv` (new)
+- `.gitignore`
+- `ml_studio/tests/gui/test_ts3_forecast_gui.py` (new)
+- `docs/PROGRESS.md`
