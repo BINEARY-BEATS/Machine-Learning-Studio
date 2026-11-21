@@ -794,3 +794,43 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `ml_studio/gui/main_window.py`
 - `ml_studio/tests/gui/test_a2_serve_gui.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## E1 — Plain-language AI explanations
+
+**Branch:** `feat/e1-ai-explainer`  
+**Status:** Done (2026-11-21)  
+**Depends on:** F1, F2  
+**Next:** H1 (Security) / H2–H4 or M1–M7
+
+### Problem (context)
+
+- Users had no opt-in plain-language summary of model evaluation or single predictions backed by a local (`Ollama`) or cloud (`Anthropic`) LLM with strict privacy guarantees.
+
+### Done
+
+1. `ml_studio/core/ai/explainer.py` — `Provider` protocol (`{name, explain(prompt) -> str}`), `OllamaProvider` (`http://localhost:11434`, configurable model), `AnthropicProvider` (API key stored via `keyring`, never in project files), `PromptBuilder` (uses ONLY aggregates: task, scalar metrics vs baseline, verdict reasons, top feature names + importance, data-quality issue summaries, drift summary — NEVER raw DataFrame rows), and `ExplainerService` with SHA-256 context caching.
+2. `SettingsPage`: `"AI explanations"` OFF by default, provider selector (`Ollama (local)` / `Anthropic`), model name, keyring API key field, `"Test connection"` button, and explicit privacy note listing what is sent.
+3. `EvaluatePage` (`"Explain results"`) + `PredictPage` (`"Explain this prediction"` with `"Include values when using AI explanation"` checkbox OFF by default) + `ExplainerWorker` with graceful offline fallback.
+4. Tests: `ml_studio/tests/core/test_e1_explainer.py`.
+
+### Acceptance checked
+
+- Fake provider tests + SHA-256 context cache test.
+- Canary privacy test inserts `CANARY_SECRET_ROW_VALUE_987654321` into a DataFrame and asserts it never appears in the generated prompt.
+- Offscreen GUI test verifies Settings default OFF, `"Explain results"`, and `"Explain this prediction"`.
+
+### Files touched
+
+- `ml_studio/core/ai/__init__.py` (new)
+- `ml_studio/core/ai/explainer.py` (new)
+- `ml_studio/gui/workers/explainer_worker.py` (new)
+- `ml_studio/gui/pages/settings_page.py`
+- `ml_studio/gui/pages/evaluate_page.py`
+- `ml_studio/gui/pages/evaluate_charts.py`
+- `ml_studio/gui/pages/predict_page.py`
+- `ml_studio/gui/pages/predict_tabs.py`
+- `ml_studio/tests/core/test_e1_explainer.py` (new)
+- `docs/PROGRESS.md`
