@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -188,9 +189,7 @@ class ModelsPage(BasePage):
                     score,
                     model.task.value,
                 )
-                score_item.setForeground(
-                    __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(color)
-                )
+                score_item.setForeground(QColor(color))
             self._table.setItem(i, 3, score_item)
             self._table.setItem(i, 4, QTableWidgetItem(ma.dataset_label(model)))
             self._table.setItem(
@@ -204,11 +203,7 @@ class ModelsPage(BasePage):
                 from ml_studio.app.theme import ThemeMode, color_token
 
                 mode = getattr(self, "_mode", ThemeMode.LIGHT)
-                status_item.setForeground(
-                    __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(
-                        color_token(mode, "success")
-                    )
-                )
+                status_item.setForeground(QColor(color_token(mode, "success")))
             self._table.setItem(i, 7, status_item)
 
         if self._filtered_models:

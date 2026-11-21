@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QComboBox,
@@ -178,7 +179,7 @@ class DataPage(BasePage):
         self._dataset = dataset
         self.clear_error()
         if dataset is None:
-            self._model.set_dataframe(__import__("pandas").DataFrame())
+            self._model.set_dataframe(pd.DataFrame())
             self._empty.show()
             self._tabs.hide()
             self._clear_profile_tables()
@@ -325,8 +326,7 @@ class DataPage(BasePage):
         """Deprecated sync path — kept for tests; prefer apply_profile_result."""
         if not self._dataset:
             return
-        from ml_studio.core.profiling import detect_quality_issues, profile_dataset
+        from ml_studio.core.profiling import profile_dataset
 
         profile = profile_dataset(self._dataset)
-        issues = detect_quality_issues(self._dataset)
-        self.apply_profile_result({"profile": profile, "issues": issues})
+        self.apply_profile_result({"profile": profile, "issues": list(profile.issues or [])})

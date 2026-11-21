@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -114,7 +115,7 @@ def _read_dataset(extract_dir: Path, session: dict[str, Any]) -> Dataset | None:
     if df is None:
         return None
     return Dataset(
-        id=meta.get("id") or __import__("uuid").uuid4().hex,
+        id=meta.get("id") or uuid.uuid4().hex,
         name=meta.get("name", "Dataset"),
         source=meta.get("source", ""),
         source_type=DataSourceType(meta.get("source_type", "memory")),

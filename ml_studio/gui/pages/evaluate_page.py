@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -360,9 +361,7 @@ class EvaluatePage(BasePage):
             item = QTableWidgetItem(text)
             if isinstance(raw, float):
                 color = metric_color(self._mode, key, raw, task)
-                item.setForeground(
-                    __import__("PyQt6.QtGui", fromlist=["QColor"]).QColor(color)
-                )
+                item.setForeground(QColor(color))
             self._metrics_table.setItem(i, 1, item)
 
     def on_show(self) -> None:
