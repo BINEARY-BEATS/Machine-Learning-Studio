@@ -68,6 +68,8 @@ def _build_plot(kind: str, data: dict, mode: ThemeMode, title: str) -> QWidget:
         "residuals": _residual_plot,
         "pred_vs_actual": _parity_plot,
         "importance": _importance_plot,
+        "backtest": _backtest_plot,
+        "forecast": _forecast_plot,
     }
     fn = builders.get(kind)
     if fn is None or not data:
@@ -209,6 +211,75 @@ def _hex_rgb(token: str) -> tuple[int, int, int]:
     if len(h) >= 6:
         return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
     return 45, 45, 45
+
+
+def _backtest_plot(pg, data: dict, mode: ThemeMode, title: str) -> QWidget:
+    from PyQt6.QtCore import Qt as QtCore
+
+    windows = list(data.get("windows") or [])
+    if not windows:
+        return _fallback("No backtest windows available")
+    pw = pg.PlotWidget(title=title or "Walk-forward backtest (actual vs predicted)")
+    _style_plot(pw, mode)
+    pw.addLegend()
+    offset = 0
+    for i, w in enumerate(windows):
+        yt = np.asarray(w.get("y_true") or [], dtype=float)
+        yp = np.asarray(w.get("y_pred") or [], dtype=float)
+        if not len(yt):
+            continue
+        x = np.arange(offset, offset + len(yt), dtype=float)
+        pw.plot(
+            x, yt, pen=pg.mkPen(color_token(mode, "text"), width=2),
+            name="Actual" if i == 0 else None,
+        )
+        pw.plot(
+            x, yp,
+            pen=pg.mkPen(color_token(mode, "primary"), width=2, style=QtCore.PenStyle.DashLine),
+            name="Predicted" if i == 0 else None,
+        )
+        if i > 0:
+            pw.addLine(x=offset - 0.5, pen=pg.mkPen(color_token(mode, "border"), width=1))
+        offset += len(yt)
+    pw.setLabel("bottom", "Backtest step")
+    pw.setLabel("left", "Value")
+    return pw
+
+
+def _forecast_plot(pg, data: dict, mode: ThemeMode, title: str) -> QWidget:
+    from PyQt6.QtCore import Qt as QtCore
+
+    hist_y = np.asarray(data.get("history_y") or [], dtype=float)
+    yhat = np.asarray(data.get("yhat") or [], dtype=float)
+    lo = np.asarray(data.get("lo") or [], dtype=float)
+    hi = np.asarray(data.get("hi") or [], dtype=float)
+    if not len(yhat):
+        return _fallback("Run a forecast to view the chart")
+    pw = pg.PlotWidget(title=title or "Forecast with prediction interval")
+    _style_plot(pw, mode)
+    pw.addLegend()
+    n_h = len(hist_y)
+    if n_h:
+        pw.plot(
+            np.arange(n_h, dtype=float), hist_y,
+            pen=pg.mkPen(color_token(mode, "text"), width=2), name="History",
+        )
+    fx = np.arange(n_h, n_h + len(yhat), dtype=float)
+    if len(lo) == len(yhat) and len(hi) == len(yhat):
+        rgb = _hex_rgb(color_token(mode, "primary"))
+        c_lo = pg.PlotDataItem(fx, lo, pen=pg.mkPen((*rgb, 90), width=1))
+        c_hi = pg.PlotDataItem(fx, hi, pen=pg.mkPen((*rgb, 90), width=1), name="80% Interval")
+        pw.addItem(c_lo)
+        pw.addItem(c_hi)
+        pw.addItem(pg.FillBetweenItem(c_lo, c_hi, brush=pg.mkBrush(*rgb, 45)))
+    pw.plot(
+        fx, yhat,
+        pen=pg.mkPen(color_token(mode, "primary"), width=2, style=QtCore.PenStyle.DashLine),
+        name="Forecast",
+    )
+    pw.setLabel("bottom", "Step")
+    pw.setLabel("left", "Target")
+    return pw
 
 
 def charts_for_artifacts(

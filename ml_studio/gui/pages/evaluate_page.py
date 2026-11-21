@@ -23,8 +23,10 @@ from ml_studio.core.experiments import ExperimentRun, ExperimentStore
 from ml_studio.gui.layout_utils import constrain_primary_button, configure_table_header
 from ml_studio.gui.pages.base_page import BasePage
 from ml_studio.gui.pages.evaluate_charts import (
+    build_backtest_host,
     build_charts_host,
     build_per_class_table,
+    fill_backtest_tab,
     fill_per_class_table,
     render_charts,
 )
@@ -80,11 +82,15 @@ class EvaluatePage(BasePage):
         overview = self._build_overview()
         self._charts_host, self._charts_layout = build_charts_host()
         self._per_class_table = build_per_class_table()
+        self._backtest_host, self._backtest_table, self._backtest_chart = build_backtest_host(
+            self._mode
+        )
         self._tabs = PillTabs(
             [
                 ("Overview", "chart", overview),
                 ("Charts", "chart", self._charts_host),
                 ("Per-class", "table", self._wrap(self._per_class_table)),
+                ("Backtest", "chart", self._backtest_host),
             ],
             mode=self._mode,
         )
@@ -169,6 +175,7 @@ class EvaluatePage(BasePage):
         self._primary_card.set_theme_mode(mode)
         self._empty.set_theme_mode(mode)
         self._tabs.set_theme_mode(mode)
+        self._backtest_chart.set_theme_mode(mode)
         for card in self._chart_cards:
             card.set_theme_mode(mode)
 
@@ -316,6 +323,11 @@ class EvaluatePage(BasePage):
         fill_clusters_table(self._clusters_table, run.metrics.get("cluster_profile"))
         self._detail_tabs.setTabVisible(1, bool(run.metrics.get("cluster_profile")))
         fill_per_class_table(self._per_class_table, run.metrics.get("per_class"))
+        fill_backtest_tab(
+            self._backtest_table,
+            self._backtest_chart,
+            (run.eval_artifacts or {}).get("backtest"),
+        )
         self._chart_cards = render_charts(
             self._charts_layout, run.eval_artifacts, run.task, self._mode
         )

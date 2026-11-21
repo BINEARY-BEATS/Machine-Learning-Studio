@@ -29,6 +29,45 @@ def build_per_class_table() -> QTableWidget:
     return table
 
 
+def build_backtest_host(mode: ThemeMode) -> tuple[QWidget, QTableWidget, PlotCard]:
+    host = QWidget()
+    layout = QVBoxLayout(host)
+    layout.setContentsMargins(0, 0, 0, 0)
+    table = QTableWidget()
+    table.setColumnCount(8)
+    table.setHorizontalHeaderLabels(
+        ["Window", "Train rows", "Cutoff", "MAE", "RMSE", "sMAPE", "MASE (naive)", "MASE (seasonal)"]
+    )
+    configure_table_header(
+        table.horizontalHeader(),
+        contents_cols=(0, 1, 3, 4, 5, 6, 7),
+        stretch_cols=(2,),
+    )
+    chart = PlotCard("Walk-forward backtest (actual vs predicted)", mode)
+    layout.addWidget(table, 1)
+    layout.addWidget(chart, 1)
+    return host, table, chart
+
+
+def fill_backtest_tab(table: QTableWidget, chart: PlotCard, backtest_data: dict | None) -> None:
+    windows = list((backtest_data or {}).get("windows") or [])
+    table.setRowCount(len(windows))
+    for i, w in enumerate(windows):
+        cells = [
+            f"#{w.get('window', i + 1)}",
+            f"{int(w.get('train_size', 0)):,}",
+            str(w.get("cutoff", "—")),
+            f"{float(w.get('mae', 0.0)):.4f}",
+            f"{float(w.get('rmse', 0.0)):.4f}",
+            f"{float(w.get('smape', 0.0)):.4f}",
+            f"{float(w.get('mase_naive', w.get('mase', 0.0))):.4f}",
+            f"{float(w.get('mase_seasonal', w.get('mase', 0.0))):.4f}",
+        ]
+        for col, txt in enumerate(cells):
+            table.setItem(i, col, QTableWidgetItem(txt))
+    chart.bind("backtest", backtest_data or {})
+
+
 def fill_per_class_table(table: QTableWidget, per_class: dict | None) -> None:
     if not per_class:
         table.setRowCount(0)
