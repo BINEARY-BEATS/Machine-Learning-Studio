@@ -645,3 +645,40 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `.gitignore`
 - `ml_studio/tests/gui/test_ts3_forecast_gui.py` (new)
 - `docs/PROGRESS.md`
+
+
+---
+
+## D1 — Core drift engine
+
+**Branch:** `feat/d1-drift-engine`  
+**Status:** Done (2026-11-21)  
+**Depends on:** B2  
+**Next:** D2 (Drift tab GUI)
+
+### Problem (context)
+
+- Model artifacts did not store training-time feature and prediction distributions (`reference_stats`).
+- Drift computation only handled numeric PSI/KS on an in-memory DataFrame without categorical Chi2/PSI, missing-rate delta, schema checks, or `< 30` row guard.
+
+### Done
+
+1. `ml_studio/core/monitoring/drift.py` — `build_reference_stats` (numeric decile edges + counts + mean/std + sample; categorical frequency table; missing rate; training prediction distribution) and `compute_drift(reference, new_df) -> DriftReport` (`per_feature` with `psi`, `ks_pvalue` for numeric, `chi2_pvalue` for categorical, `missing_delta`, `status: ok|warn|alert`, `ref_hist`/`new_hist`; `overall`; `schema_issues`; `prediction_shift`).
+2. Thresholds: `PSI < 0.10` (`ok`), `0.10–0.25` (`warn`), `> 0.25` (`alert`); epsilon smoothing for empty buckets and unseen categories; `< 30` rows → `"insufficient data"`.
+3. `Trainer` + `InferencePipeline.reference_stats` + `ModelRegistry` persist `reference_stats` in the model artifact.
+4. Tests: `ml_studio/tests/core/test_drift.py`.
+
+### Acceptance checked
+
+- Identical data → `overall == "ok"`; shifted mean → `alert`; unseen category / new column → `schema_issues`; `< 30` rows → `"insufficient data"`; `ModelRegistry` round-trips `reference_stats`.
+
+### Files touched
+
+- `ml_studio/core/monitoring/__init__.py` (new)
+- `ml_studio/core/monitoring/drift.py` (new)
+- `ml_studio/core/persistence/serializer.py`
+- `ml_studio/core/persistence/model_registry.py`
+- `ml_studio/core/training/trainer.py`
+- `ml_studio/core/training/cv_runner.py`
+- `ml_studio/tests/core/test_drift.py`
+- `docs/PROGRESS.md`
