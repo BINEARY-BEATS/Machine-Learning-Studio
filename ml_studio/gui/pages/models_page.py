@@ -20,6 +20,7 @@ from ml_studio.app.theme import ThemeMode
 from ml_studio.gui.layout_utils import configure_table_header
 from ml_studio.gui.pages.base_page import BasePage
 from ml_studio.gui.pages import models_actions as ma
+from ml_studio.gui.pages import models_serve as ms
 from ml_studio.gui.widgets.card import Card
 from ml_studio.gui.widgets.empty_state import EmptyState
 from ml_studio.gui.widgets.search_bar import SearchBar
@@ -134,6 +135,8 @@ class ModelsPage(BasePage):
         self._detail.add_widget(self._verdict_banner)
         self._detail.add_widget(self._detail_meta, stretch=1)
         self._detail.add_layout(self._detail_actions)
+        self._serve_card = ms.build_serve_card(self)
+        self._detail.add_widget(self._serve_card)
         splitter.addWidget(self._detail)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 2)
@@ -222,6 +225,7 @@ class ModelsPage(BasePage):
         self._selection_badge.hide()
         for btn in self._action_btns:
             btn.setEnabled(False)
+        ms.update_serve_buttons(self, False)
 
     def _show_detail(self) -> None:
         rows = self._table.selectionModel().selectedRows()
@@ -256,6 +260,7 @@ class ModelsPage(BasePage):
         for btn in self._action_btns:
             btn.setEnabled(True)
         self._btn_compare.setEnabled(n >= 1)
+        ms.update_serve_buttons(self, True)
 
     def _action_rename(self) -> None:
         if not getattr(self, "_selected_model", None) or not self._registry:
@@ -297,3 +302,6 @@ class ModelsPage(BasePage):
     def _action_export(self) -> None:
         if getattr(self, "_selected_model", None) and self._registry:
             ma.export_model(self, self._registry, self._selected_model)
+
+    def stop_server(self) -> None:
+        ms.stop_local_server(self)

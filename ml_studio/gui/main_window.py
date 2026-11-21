@@ -689,6 +689,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self.controller.cleanup_worker()
+        models_page = self._pages.get("models")
+        if models_page is not None and hasattr(models_page, "stop_server"):
+            models_page.stop_server()
         super().closeEvent(event)
 
     def resizeEvent(self, event) -> None:
