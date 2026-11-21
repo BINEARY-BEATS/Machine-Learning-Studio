@@ -49,7 +49,8 @@ class TrainingConfig:
     group_column: str | None = None
     weight_column: str | None = None
     time_column: str | None = None
-    horizon: int = 0
+    horizon: int = 14
+    backtest_windows: int = 5
     season_length: int = 7
 
 
@@ -75,6 +76,11 @@ class TrainingResult:
     y_pred_holdout: Any = None
     eval_artifacts: dict[str, Any] = field(default_factory=dict)
     verdict: dict[str, Any] = field(default_factory=dict)
+    time_column: str | None = None
+    freq: str | None = None
+    default_horizon: int = 14
+    forecast_residuals: list[float] = field(default_factory=list)
+    history_tail: pd.DataFrame | None = None
 
 
 class Trainer:
@@ -212,9 +218,11 @@ class Trainer:
             eval_artifacts=artifacts,
         )
         from ml_studio.core.evaluation.verdict import build_verdict
+        from ml_studio.core.training.cv_runner import populate_forecast_metadata
 
         result.verdict = build_verdict(result).to_dict()
         metrics["verdict"] = result.verdict
+        populate_forecast_metadata(result, config, b, preds, y_eval)
         return result
 
     def _split(self, X_raw, y_raw, config, cb, groups=None, times=None):
@@ -379,11 +387,8 @@ class Trainer:
 
 
 def _aligned_aux(df: pd.DataFrame, config: TrainingConfig, index):
-    out = []
-    for name in (config.group_column, config.weight_column, config.time_column):
-        s = optional_series(df, name)
-        out.append(s.loc[index] if s is not None else None)
-    return tuple(out)
+    out = [optional_series(df, n) for n in (config.group_column, config.weight_column, config.time_column)]
+    return tuple(s.loc[index] if s is not None else None for s in out)
 
 
 def _dropna_xy(X, y):
@@ -391,4 +396,3 @@ def _dropna_xy(X, y):
         return X.dropna(), None
     mask = X.notna().all(axis=1) & y.notna()
     return X.loc[mask], y.loc[mask]
-

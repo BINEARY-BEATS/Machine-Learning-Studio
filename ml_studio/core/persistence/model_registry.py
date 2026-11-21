@@ -26,6 +26,11 @@ def _pipeline_from_result(result: TrainingResult) -> InferencePipeline:
         encoding=getattr(result, "encoding", None),
         input_feature_columns=getattr(result, "input_feature_columns", None)
         or list(result.feature_columns),
+        time_column=getattr(result, "time_column", None),
+        freq=getattr(result, "freq", None),
+        default_horizon=int(getattr(result, "default_horizon", 14) or 14),
+        forecast_residuals=list(getattr(result, "forecast_residuals", None) or []),
+        history_tail=getattr(result, "history_tail", None),
     )
 
 

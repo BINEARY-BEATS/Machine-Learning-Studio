@@ -36,6 +36,45 @@ class InferencePipeline:
     target_classes: list[str] | None = None
     encoding: EncodingBundle | None = None
     input_feature_columns: list[str] = field(default_factory=list)
+    time_column: str | None = None
+    freq: str | None = None
+    default_horizon: int = 14
+    forecast_residuals: list[float] = field(default_factory=list)
+    history_tail: pd.DataFrame | None = None
+
+    @property
+    def target(self) -> str:
+        """Alias for target_column (used by forecast metadata consumers)."""
+        return self.target_column
+
+    def forecaster(self):
+        """Build a recursive Forecaster from this pipeline artifact."""
+        from ml_studio.core.forecast.engine import Forecaster
+
+        t_col = self.time_column or next(
+            (k for k, v in (self.feature_schema or {}).items() if v.get("kind") == "datetime"),
+            "date",
+        )
+        return Forecaster(
+            estimator=self.estimator,
+            preprocessing=self.preprocessing,
+            feature_columns=self.feature_columns,
+            target_column=self.target_column,
+            time_column=t_col,
+            input_feature_columns=self.input_feature_columns,
+            freq=self.freq,
+            default_horizon=self.default_horizon,
+            residuals=self.forecast_residuals,
+            history_tail=self.history_tail,
+        )
+
+    def forecast(
+        self,
+        history_df: pd.DataFrame | None = None,
+        horizon: int | None = None,
+        quantiles: tuple[float, float] = (0.10, 0.90),
+    ) -> pd.DataFrame:
+        return self.forecaster().forecast(history_df, horizon=horizon, quantiles=quantiles)
 
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         """Apply fitted prep (incl. AutoEncode). Never re-fit."""
@@ -119,6 +158,10 @@ class InferencePipeline:
             "has_target_encoder": bool(
                 self.encoding and self.encoding.target_encoder is not None
             ),
+            "time_column": self.time_column,
+            "freq": self.freq,
+            "target": self.target_column,
+            "default_horizon": self.default_horizon,
         }
         with (directory / "metadata.json").open("w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2, default=str)

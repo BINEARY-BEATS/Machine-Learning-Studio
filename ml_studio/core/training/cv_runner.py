@@ -237,9 +237,39 @@ def cross_val_score_leakfree(
         X_tr_t, y_tr_a, X_va_t, y_va_a = _encode_fold(
             X_tr_t, y_tr_a, X_va_t, y_va_a, task, target_column
         )
+        if not len(X_tr_t) or not len(X_va_t):
+            continue
         if w_tr is not None:
             w_tr = w_tr.loc[X_tr_t.index]
         model = model_factory()
         fit_with_weights(model, X_tr_t, y_tr_a, w_tr)
         scores.append(float(scorer(model, X_va_t, y_va_a)))
     return np.asarray(scores, dtype=float)
+
+
+
+def populate_forecast_metadata(
+    result: Any, config: Any, bundles: dict[str, Any], preds: Any, y_eval: Any
+) -> None:
+    """Populate time_column, freq, default_horizon, residuals, and history_tail on result."""
+    is_ts = config.task == TaskType.TIME_SERIES or config.is_time_series or bool(config.time_column)
+    if not is_ts:
+        return
+    from ml_studio.core.forecast.validation import infer_time_frequency
+
+    X_tr = bundles.get("X_train_raw")
+    t_col = config.time_column
+    if not t_col and X_tr is not None:
+        t_col = next((c for c in X_tr.columns if pd.api.types.is_datetime64_any_dtype(X_tr[c])), None)
+    result.time_column = t_col
+    result.default_horizon = max(1, int(getattr(config, "horizon", 14) or 14))
+    if t_col and X_tr is not None and t_col in X_tr.columns:
+        result.freq, _ = infer_time_frequency(X_tr[t_col])
+    if y_eval is not None and preds is not None:
+        res = np.asarray(y_eval, dtype=float) - np.asarray(preds, dtype=float)
+        result.forecast_residuals = [float(v) for v in res if not np.isnan(v)]
+    if X_tr is not None and bundles.get("y_train_raw") is not None:
+        tail = X_tr.copy()
+        if config.target_column and config.target_column not in tail.columns:
+            tail[config.target_column] = bundles["y_train_raw"]
+        result.history_tail = tail.tail(64).reset_index(drop=True)
