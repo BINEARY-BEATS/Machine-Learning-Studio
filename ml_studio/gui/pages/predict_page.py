@@ -18,6 +18,11 @@ from PyQt6.QtWidgets import (
 from ml_studio.app.theme import ThemeMode
 from ml_studio.gui.layout_utils import constrain_primary_button
 from ml_studio.gui.pages.base_page import BasePage
+from ml_studio.gui.pages.predict_forecast import (
+    build_forecast_tab,
+    export_forecast,
+    run_forecast_now,
+)
 from ml_studio.gui.pages.predict_tabs import (
     build_drift_tab,
     build_explain_tab,
@@ -45,6 +50,8 @@ class PredictPage(BasePage):
 
     def __init__(self, container, parent=None):
         self._predictor = None
+        self._forecaster = None
+        self._last_forecast_df = None
         self._features: list[str] = []
         self._task = None
         self._mode = ThemeMode.LIGHT
@@ -60,6 +67,7 @@ class PredictPage(BasePage):
             [
                 ("Single", "ai", self._build_single_tab()),
                 ("Batch", "import", self._build_batch_tab()),
+                ("Forecast", "chart", build_forecast_tab(self)),
                 ("Explain", "chart", build_explain_tab(self)),
                 ("Drift", "scale", build_drift_tab(self)),
             ]
@@ -81,6 +89,8 @@ class PredictPage(BasePage):
         self._mode = mode
         self._empty.set_theme_mode(mode)
         self._tabs.set_theme_mode(mode)
+        if hasattr(self, "_forecast_chart"):
+            self._forecast_chart.set_theme_mode(mode)
 
     def _goto_train(self) -> None:
         win = self.window()
@@ -142,6 +152,10 @@ class PredictPage(BasePage):
 
     def bind_predictor(self, predictor, features: list[str], task) -> None:
         self._predictor = predictor
+        self._forecaster = None
+        pipe = getattr(predictor, "pipeline", None)
+        if pipe is not None and hasattr(pipe, "default_horizon"):
+            self._forecast_horizon.setValue(max(1, int(pipe.default_horizon or 14)))
         self._features = list(features)
         self._task = task
         self._empty.hide()
@@ -238,3 +252,16 @@ class PredictPage(BasePage):
 
     def _run_importance(self) -> None:
         run_importance(self)
+
+    def bind_forecaster(self, forecaster) -> None:
+        self._forecaster = forecaster
+        self._empty.hide()
+        self._tabs.show()
+        self._forecast_horizon.setValue(max(1, int(getattr(forecaster, "default_horizon", 14) or 14)))
+        self._tabs.set_index(2)
+
+    def run_forecast(self, history_df=None):
+        return run_forecast_now(self, history_df=history_df)
+
+    def export_forecast_csv(self, out_path=None):
+        return export_forecast(self, out_path=out_path)
