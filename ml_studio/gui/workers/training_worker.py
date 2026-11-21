@@ -44,6 +44,9 @@ class TrainingWorker(WorkerBase):
                 target_column=config.target_column,
                 feature_columns=config.feature_columns or None,
             )
+            for col in (config.time_column, config.group_column, config.weight_column):
+                if col and col in df.columns and col not in prepared_df.columns:
+                    prepared_df[col] = df.loc[prepared_df.index, col]
             self.prep_meta = meta
             config.target_column = target
             config.feature_columns = features

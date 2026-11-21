@@ -116,6 +116,14 @@ class TrainPage(BasePage):
         self._cv_spin = QSpinBox()
         self._cv_spin.setRange(2, 10)
         self._cv_spin.setValue(5)
+        self._horizon_spin = QSpinBox()
+        self._horizon_spin.setRange(1, 365)
+        self._horizon_spin.setValue(14)
+        self._horizon_spin.valueChanged.connect(self._refresh_summary)
+        self._backtest_spin = QSpinBox()
+        self._backtest_spin.setRange(1, 20)
+        self._backtest_spin.setValue(5)
+        self._backtest_spin.valueChanged.connect(self._refresh_summary)
         self._model_combo = QComboBox()
         self._tune_combo = QComboBox()
         self._tune_combo.addItems(["None", "Grid search", "Optuna"])
@@ -133,6 +141,7 @@ class TrainPage(BasePage):
         self._sum_model = QLabel("—")
         self._sum_tune = QLabel("—")
         self._sum_split = QLabel("—")
+        self._sum_forecast = QLabel("—")
         self._sum_prep = QLabel("—")
         self._summary_form = QFormLayout()
         self._summary_form.setContentsMargins(0, 0, 0, 0)
@@ -157,6 +166,7 @@ class TrainPage(BasePage):
             ("Model", self._sum_model),
             ("Tuning", self._sum_tune),
             ("Split / CV", self._sum_split),
+            ("Forecast", self._sum_forecast),
         ):
             widget.setWordWrap(False)
             widget.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -234,6 +244,8 @@ class TrainPage(BasePage):
         form.addRow("Algorithm:", self._model_combo)
         form.addRow("Test size:", self._test_spin)
         form.addRow("CV folds:", self._cv_spin)
+        form.addRow("Forecast horizon:", self._horizon_spin)
+        form.addRow("Backtest windows:", self._backtest_spin)
         card.add_layout(form)
         card.add_widget(self._quick_leaderboard)
         layout.addWidget(card)
@@ -498,9 +510,11 @@ class TrainPage(BasePage):
             and (unsupervised or self._feature_list.item(i).text() != target)
             and self._role_map.get(self._feature_list.item(i).text(), "feature") == "feature"
         ]
-        if not features:
+        if not features and task != TaskType.TIME_SERIES:
             return None
         if not unsupervised and not target:
+            return None
+        if task == TaskType.TIME_SERIES and not self._time_column:
             return None
         if not self._model_combo.currentText():
             return None
@@ -533,6 +547,8 @@ class TrainPage(BasePage):
             group_column=self._group_column,
             weight_column=self._weight_column,
             time_column=self._time_column,
+            horizon=int(self._horizon_spin.value()),
+            backtest_windows=int(self._backtest_spin.value()),
         )
 
     def validate_step(self, index: int) -> str | None:
@@ -540,6 +556,12 @@ class TrainPage(BasePage):
             return None
         if index >= 1 and not self._columns:
             return "Import a dataset on the Data page first."
+        is_ts = self._current_task_value() == TaskType.TIME_SERIES.value
+        if index >= 2 and is_ts and not self._time_column:
+            return (
+                "TIME_SERIES requires a column with role 'time_index'. "
+                "Set a time_index role on the Prepare page first."
+            )
         if index >= 1:
             target = self._target_combo.currentText()
             features = [
@@ -553,10 +575,11 @@ class TrainPage(BasePage):
                 TaskType.ANOMALY_DETECTION.value,
             )
             if index >= 1 and self._columns:
-                if not unsupervised and (not target or not features):
-                    # Allow being on Data step while still selecting
+                if not unsupervised and not is_ts and (not target or not features):
                     if index >= 2:
                         return "Select a target column and at least one feature."
+                if is_ts and not target and index >= 2:
+                    return "Select a target column to forecast."
                 if unsupervised and not features and index >= 2:
                     return "Select at least one feature column."
         if index >= 2 and not self._model_combo.currentText():
@@ -573,6 +596,9 @@ class TrainPage(BasePage):
     def _update_models(self) -> None:
         self._model_combo.clear()
         task = self.get_task()
+        is_ts = task == TaskType.TIME_SERIES
+        self._horizon_spin.setEnabled(is_ts)
+        self._backtest_spin.setEnabled(is_ts)
         models = get_models_for_task(task)
         for meta in models:
             self._model_combo.addItem(meta.name)
@@ -628,6 +654,11 @@ class TrainPage(BasePage):
             self._sum_model.setText("—")
             self._sum_tune.setText("—")
             self._sum_split.setText("—")
+            self._sum_forecast.setText(
+                f"horizon={self._horizon_spin.value()} · {self._backtest_spin.value()} windows"
+                if self.get_task() == TaskType.TIME_SERIES
+                else "—"
+            )
             self._sum_prep.setText(prep_txt)
             return
         tune_txt = {
@@ -644,6 +675,11 @@ class TrainPage(BasePage):
         self._sum_prep.setText(prep_txt)
         self._sum_split.setText(
             f"{config.test_size:.0%} test · {config.cv_splits}-fold CV"
+        )
+        self._sum_forecast.setText(
+            f"horizon={config.horizon} · {config.backtest_windows} windows · time={config.time_column}"
+            if config.task == TaskType.TIME_SERIES
+            else "—"
         )
 
     def _on_step_clicked(self, index: int) -> None:

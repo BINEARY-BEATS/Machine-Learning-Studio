@@ -118,6 +118,7 @@ class Trainer:
             X_raw, y_raw, config, preprocessing, progress_callback, groups, weights, times,
             schema_cols=schema_cols,
         )
+        bundles["raw_df"] = df
         params = self._resolve_params(config, bundles, preprocessing, progress_callback)
         return self._finish(
             experiment_id, start, config, preprocessing, params, bundles, schema_cols,

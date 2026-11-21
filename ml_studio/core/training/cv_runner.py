@@ -273,3 +273,21 @@ def populate_forecast_metadata(
         if config.target_column and config.target_column not in tail.columns:
             tail[config.target_column] = bundles["y_train_raw"]
         result.history_tail = tail.tail(64).reset_index(drop=True)
+    _attach_backtest_artifact(result, config, bundles)
+
+
+def _attach_backtest_artifact(result: Any, config: Any, bundles: dict[str, Any]) -> None:
+    n_win = int(getattr(config, "backtest_windows", 0) or 0)
+    raw_df = bundles.get("raw_df")
+    if config.task != TaskType.TIME_SERIES or n_win < 1 or raw_df is None or not result.time_column:
+        return
+    try:
+        from ml_studio.core.forecast.engine import backtest
+
+        prep = result.preprocessing.clone_unfitted() if result.preprocessing else None
+        rep = backtest(raw_df, config, result.default_horizon, n_windows=n_win, preprocessing=prep)
+        result.eval_artifacts["backtest"] = rep.to_dict()
+        if rep.residuals:
+            result.forecast_residuals = list(rep.residuals)
+    except Exception:
+        pass

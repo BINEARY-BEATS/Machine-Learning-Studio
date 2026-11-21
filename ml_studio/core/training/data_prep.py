@@ -104,13 +104,20 @@ def select_training_frame(
 
     if feature_columns:
         features = [c for c in feature_columns if c in work.columns and c != target_column]
+    elif task == TaskType.TIME_SERIES:
+        features = []
     else:
         features = [c for c in work.columns if c != target_column]
 
-    if not features:
+    if not features and task != TaskType.TIME_SERIES:
         raise ValueError("No feature columns selected.")
 
-    work = work[[target_column] + features].dropna(subset=[target_column])
+    extra = [
+        c for c in work.columns
+        if c not in ([target_column] + features) and pd.api.types.is_datetime64_any_dtype(work[c])
+    ]
+    keep = list(dict.fromkeys([target_column, *features, *extra]))
+    work = work[keep].dropna(subset=[target_column])
     if len(work) < 10:
         raise ValueError(
             f"Need at least 10 rows after removing missing target values; got {len(work)}."
