@@ -1,6 +1,0 @@
-# Machine Learning Studio — dependencies
-# Install core: pip install -r requirements-core.txt
-# Install with ML extras: pip install -r requirements-ml-extras.txt
-# Install for development: pip install -r requirements-dev.txt
-
--r requirements-ml-extras.txt

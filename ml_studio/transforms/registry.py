@@ -37,8 +37,8 @@ def _auto_discover():
 
     # Build registry
     for cls in get_all_subclasses(BaseTransform):
-        # Skip abstract / unfinished transforms
-        if cls.__name__ in ("BaseKFoldEncoder",):
+        # Skip abstract / unfinished / test-only spy transforms
+        if cls.__name__ in ("BaseKFoldEncoder",) or "tests" in cls.__module__:
             continue
         name = cls.__name__
         _REGISTRY[name] = cls
