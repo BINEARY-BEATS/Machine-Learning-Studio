@@ -26,69 +26,38 @@ var/
 .pytest_cache/
 .coverage
 htmlcov/
-coverage_out.txt
-coverage_output.txt
-d2_coverage.txt
-integration_output.txt
 
 # IDE / editor
 .vscode/
 .idea/
+.cursor/
 *.swp
 *.swo
 
-# Temp / Test Data
+# Temp / scratch data & artifacts
 *.csv
+!data/*.csv
 !examples/*.csv
 !ml_studio/tests/fixtures/**
+*_predictions.csv
 *.parquet
 *.feather
 *.json
+!ml_studio/core/serving/templates/**
 *.jsonl
 *.db
+*.sqlite
 *.joblib
-temp_test.db
-dirty_dataset.csv
-synthetic_5M.csv
-large_test.csv
+temp*
 
 # Local project archives & extract caches
 *.mlstudio
 .*_cache/
+.*_staging/
+MagicMock/
 
-# Scratch / generated reports
-machine_learning_studio_report.md
-widget_tree.txt
-
-# Ad-hoc root scratch scripts (not package tests)
-/test_manual.py
-/test_manual_d3.py
-/test_onehot.py
-/test_preview.py
-/test_schema.py
-/test_api.py
-/test_chunked.py
-/test_remote_data.py
-/test_script.py
-/fix.py
-
-# Test Projects
-test_remote/
-test_sql_proj/
-dirty_test/
-chunk_api_test/
-chunk_proj/
-empty_chunk_test/
-api_test/
-thresh_test/
-
-# Text files
+# Scratch / generated reports & text dumps
 *.txt
-!requirements.txt
-!requirements-core.txt
-!requirements-dev.txt
-!requirements-ml-extras.txt
-
+*.pdf
 logs/
 *.zip
-.cursor/plans/ml_lab_final_upgrade_112c173f.plan.md
