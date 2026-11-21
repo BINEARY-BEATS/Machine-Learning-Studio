@@ -41,6 +41,7 @@ class InferencePipeline:
     default_horizon: int = 14
     forecast_residuals: list[float] = field(default_factory=list)
     history_tail: pd.DataFrame | None = None
+    reference_stats: dict[str, Any] = field(default_factory=dict)
 
     @property
     def target(self) -> str:
@@ -162,6 +163,7 @@ class InferencePipeline:
             "freq": self.freq,
             "target": self.target_column,
             "default_horizon": self.default_horizon,
+            "has_reference_stats": bool(self.reference_stats),
         }
         with (directory / "metadata.json").open("w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2, default=str)

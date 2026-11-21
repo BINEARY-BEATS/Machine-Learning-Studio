@@ -251,7 +251,8 @@ def cross_val_score_leakfree(
 def populate_forecast_metadata(
     result: Any, config: Any, bundles: dict[str, Any], preds: Any, y_eval: Any
 ) -> None:
-    """Populate time_column, freq, default_horizon, residuals, and history_tail on result."""
+    """Populate reference_stats and forecast metadata on result."""
+    _populate_reference_stats(result, bundles)
     is_ts = config.task == TaskType.TIME_SERIES or config.is_time_series or bool(config.time_column)
     if not is_ts:
         return
@@ -291,3 +292,23 @@ def _attach_backtest_artifact(result: Any, config: Any, bundles: dict[str, Any])
             result.forecast_residuals = list(rep.residuals)
     except Exception:
         pass
+
+
+
+def _populate_reference_stats(result: Any, bundles: dict[str, Any]) -> None:
+    X_tr_raw = bundles.get("X_train_raw")
+    if X_tr_raw is None or not len(X_tr_raw):
+        return
+    try:
+        from ml_studio.core.monitoring.drift import build_reference_stats
+
+        cols = [c for c in (result.input_feature_columns or list(X_tr_raw.columns)) if c in X_tr_raw.columns]
+        train_preds = None
+        if result.estimator is not None and bundles.get("X_train") is not None and len(bundles["X_train"]):
+            try:
+                train_preds = result.estimator.predict(bundles["X_train"])
+            except Exception:
+                train_preds = None
+        result.reference_stats = build_reference_stats(X_tr_raw[cols], predictions=train_preds)
+    except Exception:
+        result.reference_stats = {}

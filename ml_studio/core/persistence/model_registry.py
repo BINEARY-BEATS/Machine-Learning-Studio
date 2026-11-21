@@ -31,6 +31,7 @@ def _pipeline_from_result(result: TrainingResult) -> InferencePipeline:
         default_horizon=int(getattr(result, "default_horizon", 14) or 14),
         forecast_residuals=list(getattr(result, "forecast_residuals", None) or []),
         history_tail=getattr(result, "history_tail", None),
+        reference_stats=dict(getattr(result, "reference_stats", None) or {}),
     )
 
 

@@ -81,6 +81,7 @@ class TrainingResult:
     default_horizon: int = 14
     forecast_residuals: list[float] = field(default_factory=list)
     history_tail: pd.DataFrame | None = None
+    reference_stats: dict[str, Any] = field(default_factory=dict)
 
 
 class Trainer:
