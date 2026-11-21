@@ -8,6 +8,7 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication
 
 from ml_studio.app.metric_color import metric_color, metric_na_reason
+from ml_studio.app.paths import THEMES_DIR
 from ml_studio.app.theme_qss import build_stylesheet
 from ml_studio.app.theme_tokens import (
     FONT_SANS,
@@ -20,8 +21,6 @@ from ml_studio.app.theme_tokens import (
     color_token,
     palette_for,
 )
-
-THEMES_DIR = Path(__file__).resolve().parent.parent / "assets" / "themes"
 
 __all__ = [
     "FONT_SANS",
