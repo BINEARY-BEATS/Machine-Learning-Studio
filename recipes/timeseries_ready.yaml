@@ -1,25 +1,27 @@
 name: timeseries_ready
-version: 1.0.0
-description: Pipeline tailored for time series, with forward fills and temporal encoding.
-task: [classification, regression]
+version: 2.0.0
+description: Time-series forecasting pipeline with forward fill, calendar/cyclical features, holiday flags, lags, and shifted rolling statistics.
+task: [time_series, regression]
 required_column_types: [datetime, numeric]
 steps:
   - transform: FillForward
-    params: 
+    params:
       columns: ["@numeric", "@categorical"]
-  - transform: DateParts
-    params: 
-      columns: ["@datetime"]
-      parts: ["year", "month", "day", "dow", "is_weekend", "hour"]
-  - transform: CyclicalEncoding
-    params: 
-      columns: ["@datetime_month"]
-      period: 12
-  - transform: CyclicalEncoding
-    params: 
-      columns: ["@datetime_dow"]
-      period: 7
-  - transform: LogTransform
-    params: 
+  - transform: CalendarFeatures
+    params:
+      column: "@time_index"
+      features: ["dow", "week", "month", "quarter", "is_month_end", "is_weekend"]
+      cyclical: true
+  - transform: HolidayFlags
+    params:
+      column: "@time_index"
+      country: "PK"
+  - transform: LagFeatures
+    params:
       columns: ["@numeric"]
-      offset: 1.0
+      lags: [1, 7, 14]
+  - transform: RollingStats
+    params:
+      columns: ["@numeric"]
+      windows: [7, 28]
+      stats: ["mean", "std", "min", "max"]

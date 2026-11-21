@@ -20,6 +20,7 @@ def build_stylesheet(mode: ThemeMode) -> str:
         _primary_buttons_qss(p, s, r),
         _icon_buttons_qss(p, s, r),
         _inputs_qss(p, s, r),
+        _search_qss(p, s, r),
         _tables_qss(p, s, r),
         _card_qss(p, s, r),
         _stat_qss(p),
@@ -27,6 +28,9 @@ def build_stylesheet(mode: ThemeMode) -> str:
         _tabs_qss(p, s, r),
         _tag_chip_qss(p, s, r),
         _overlay_qss(p, s, r),
+        _pill_step_qss(p, s, r),
+        _nav_qss(p, s, r),
+        _run_state_qss(p, s, r),
     ]
     return "\n".join(sections)
 
@@ -111,50 +115,35 @@ def _icon_buttons_qss(p, s, r) -> str:
 def _inputs_qss(p, s, r) -> str:
     return f"""
     QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
-        background-color: {p.surface};
-        border: 1px solid {p.border};
-        border-radius: {r['sm']}px;
-        padding: {s[2]}px {s[3]}px;
-        color: {p.text};
-        selection-background-color: {p.primary_subtle};
+        background-color: {p.surface}; border: 1px solid {p.border};
+        border-radius: {r['sm']}px; padding: {s[2]}px {s[3]}px;
+        color: {p.text}; selection-background-color: {p.primary_subtle};
     }}
     QLineEdit:focus, QComboBox:focus {{ border-color: {p.primary}; }}
     QLineEdit[error="true"], QComboBox[error="true"] {{
-        border: 1px solid {p.danger};
-        background-color: {p.surface};
+        border: 1px solid {p.danger}; background-color: {p.surface};
     }}
-    QLabel#ValidationError {{
-        color: {p.danger};
-        font-size: 12px;
-    }}
+    QLabel#ValidationError {{ color: {p.danger}; font-size: 12px; }}
     QProgressBar#ClassProbBar {{
-        background-color: {p.surface_raised};
-        border: 1px solid {p.border};
-        border-radius: {r['sm']}px;
-        text-align: center;
-        color: {p.text};
-        min-height: 18px;
+        background-color: {p.surface_raised}; border: 1px solid {p.border};
+        border-radius: {r['sm']}px; text-align: center; color: {p.text}; min-height: 18px;
     }}
     QProgressBar#ClassProbBar::chunk {{
-        background-color: {p.primary};
-        border-radius: {r['sm']}px;
+        background-color: {p.primary}; border-radius: {r['sm']}px;
     }}
+    """
+
+
+def _search_qss(p, s, r) -> str:
+    return f"""
     QLineEdit#SearchBar {{
-        background-color: {p.surface_raised};
-        border: 1px solid {p.border_subtle};
-        border-radius: {r['full']}px;
-        padding: {s[2]}px {s[4]}px;
-        padding-left: {s[6]}px;
+        background-color: {p.surface_raised}; border: 1px solid {p.border_subtle};
+        border-radius: {r['full']}px; padding: {s[2]}px {s[4]}px; padding-left: {s[6]}px;
     }}
-    QLineEdit#SearchBar:focus {{
-        border-color: {p.primary};
-        background-color: {p.surface};
-    }}
+    QLineEdit#SearchBar:focus {{ border-color: {p.primary}; background-color: {p.surface}; }}
     QComboBox QAbstractItemView {{
-        background-color: {p.surface};
-        color: {p.text};
-        selection-background-color: {p.primary};
-        selection-color: {p.on_primary};
+        background-color: {p.surface}; color: {p.text};
+        selection-background-color: {p.primary}; selection-color: {p.on_primary};
     }}
     """
 
@@ -296,111 +285,76 @@ def _tag_chip_qss(p, s, r) -> str:
 def _overlay_qss(p, s, r) -> str:
     return f"""
     #LoadingOverlay {{ background-color: {p.scrim}; }}
-    #TopBar {{
-        background-color: {p.surface};
-        border-bottom: 1px solid {p.border};
-    }}
+    #TopBar {{ background-color: {p.surface}; border-bottom: 1px solid {p.border}; }}
     #Breadcrumb {{ color: {p.text_muted}; font-size: 12px; }}
     #ProjectName {{
-        background-color: {p.surface_raised};
-        border: 1px solid {p.border_subtle};
-        border-radius: {r['sm']}px;
-        padding: {s[1]}px {s[2]}px;
+        background-color: {p.surface_raised}; border: 1px solid {p.border_subtle};
+        border-radius: {r['sm']}px; padding: {s[1]}px {s[2]}px;
     }}
     #NavSection {{
-        color: {p.text_muted};
-        font-size: 10px;
-        font-weight: 700;
+        color: {p.text_muted}; font-size: 10px; font-weight: 700;
         padding: {s[2]}px {s[3]}px {s[1]}px;
     }}
-    #StatusChip {{
-        color: {p.text_muted};
-        font-size: 11px;
-        padding-left: {s[3]}px;
-    }}
+    #StatusChip {{ color: {p.text_muted}; font-size: 11px; padding-left: {s[3]}px; }}
     #ErrorBanner {{
-        color: {p.danger};
-        background-color: {p.surface_raised};
-        border: 1px solid {p.danger};
-        border-radius: {r['md']}px;
-        padding: {s[3]}px;
+        color: {p.danger}; background-color: {p.surface_raised};
+        border: 1px solid {p.danger}; border-radius: {r['md']}px; padding: {s[3]}px;
     }}
     #DangerText {{ color: {p.danger}; }}
     #SuccessText {{ color: {p.success}; }}
     #WarningText {{ color: {p.warning}; }}
-    #SectionHeader {{
-        font-weight: 700;
-        font-size: 14px;
-        color: {p.text};
-    }}
+    #SectionHeader {{ font-weight: 700; font-size: 14px; color: {p.text}; }}
     #BoldLabel {{ font-weight: 700; color: {p.text}; }}
-    #TaskProgressPanel {{
-        background-color: {p.scrim};
-    }}
+    #TaskProgressPanel {{ background-color: {p.scrim}; }}
+    """
+
+
+def _pill_step_qss(p, s, r) -> str:
+    return f"""
     QPushButton#PillTab {{
-        background-color: {p.surface_raised};
-        border: 1px solid {p.border_subtle};
-        border-radius: {r['md']}px;
-        padding: {s[2]}px {s[4]}px;
-        color: {p.text_muted};
+        background-color: {p.surface_raised}; border: 1px solid {p.border_subtle};
+        border-radius: {r['md']}px; padding: {s[2]}px {s[4]}px; color: {p.text_muted};
     }}
     QPushButton#PillTab[active="true"] {{
-        background-color: {p.primary_subtle};
-        border-color: {p.primary};
-        color: {p.primary};
-        font-weight: 600;
+        background-color: {p.primary_subtle}; border-color: {p.primary};
+        color: {p.primary}; font-weight: 600;
     }}
     QPushButton#StepButton {{
-        background-color: {p.surface_raised};
-        border: 1px solid {p.border_subtle};
-        border-radius: {r['md']}px;
-        padding: {s[1]}px {s[3]}px;
-        color: {p.text_muted};
-        font-size: 11px;
+        background-color: {p.surface_raised}; border: 1px solid {p.border_subtle};
+        border-radius: {r['md']}px; padding: {s[1]}px {s[3]}px;
+        color: {p.text_muted}; font-size: 11px;
     }}
     QPushButton#StepButton[stepState="active"] {{
-        background-color: {p.primary};
-        color: {p.on_primary};
-        border-color: {p.primary};
+        background-color: {p.primary}; color: {p.on_primary}; border-color: {p.primary};
     }}
-    QPushButton#StepButton[stepState="done"] {{
-        border-color: {p.success};
-        color: {p.success};
-    }}
+    QPushButton#StepButton[stepState="done"] {{ border-color: {p.success}; color: {p.success}; }}
+    """
+
+
+def _nav_qss(p, s, r) -> str:
+    return f"""
     #NavButton {{
-        text-align: left;
-        padding: {s[2]}px {s[3]}px;
-        border: none;
-        border-left: 3px solid transparent;
-        border-radius: 0px;
-        background: transparent;
-        color: {p.text_muted};
+        text-align: left; padding: {s[2]}px {s[3]}px; border: none;
+        border-left: 3px solid transparent; border-radius: 0px;
+        background: transparent; color: {p.text_muted};
     }}
-    #NavButton:hover {{
-        background-color: {p.surface_raised};
-        color: {p.text};
-    }}
+    #NavButton:hover {{ background-color: {p.surface_raised}; color: {p.text}; }}
     #NavButton[active="true"] {{
-        background-color: {p.primary_subtle};
-        border-left: 3px solid {p.primary};
-        color: {p.primary};
-        font-weight: 600;
+        background-color: {p.primary_subtle}; border-left: 3px solid {p.primary};
+        color: {p.primary}; font-weight: 600;
     }}
     #SidebarTitle {{
-        font-size: 14px;
-        font-weight: 700;
-        color: {p.text};
-        letter-spacing: 0.5px;
+        font-size: 14px; font-weight: 700; color: {p.text}; letter-spacing: 0.5px;
     }}
+    """
+
+
+def _run_state_qss(p, s, r) -> str:
+    return f"""
     #RunStateChip {{
-        font-family: Consolas, 'Cascadia Mono', monospace;
-        font-size: 10px;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: {r['sm']}px;
-        border: 1px solid {p.border};
-        color: {p.text_muted};
-        background-color: {p.surface_raised};
+        font-family: Consolas, 'Cascadia Mono', monospace; font-size: 10px;
+        font-weight: 600; padding: 2px 8px; border-radius: {r['sm']}px;
+        border: 1px solid {p.border}; color: {p.text_muted}; background-color: {p.surface_raised};
     }}
     #RunStateChip[runState="idle"] {{ color: {p.text_muted}; }}
     #RunStateChip[runState="profiling"] {{ color: {p.info}; border-color: {p.info}; }}
@@ -409,18 +363,11 @@ def _overlay_qss(p, s, r) -> str:
     #RunStateChip[runState="ready"] {{ color: {p.success}; border-color: {p.success}; }}
     #MonoMetric {{
         font-family: Consolas, 'Cascadia Mono', monospace;
-        font-size: 13px;
-        font-weight: 600;
-        color: {p.text};
+        font-size: 13px; font-weight: 600; color: {p.text};
     }}
-    #ReadinessRow {{
-        padding: {s[2]}px 0;
-        border-bottom: 1px solid {p.border_subtle};
-    }}
+    #ReadinessRow {{ padding: {s[2]}px 0; border-bottom: 1px solid {p.border_subtle}; }}
     QDialog, QListWidget {{
-        background-color: {p.surface};
-        color: {p.text};
-        border: 1px solid {p.border};
-        border-radius: {r['md']}px;
+        background-color: {p.surface}; color: {p.text};
+        border: 1px solid {p.border}; border-radius: {r['md']}px;
     }}
     """
