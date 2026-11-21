@@ -921,3 +921,40 @@ Branch workflow from `docs/CURSOR_PLAN.md`. One task per branch. Do not mark don
 - `.pre-commit-config.yaml` (new)
 - Removed `requirements.txt`, `requirements-core.txt`, `requirements-dev.txt`, `requirements-ml-extras.txt`
 - `docs/PROGRESS.md`
+
+
+---
+
+## H3 — Release + README + `--selftest`
+
+**Branch:** `feat/h3-release-readme`  
+**Status:** Done (2026-11-21)  
+**Depends on:** H2, TS3  
+**Next:** H4 (Cleanup)
+
+### Problem (context)
+
+- No PyInstaller `--onedir` spec or GitHub Actions release workflow existed.
+- `ml_studio/main.py` had no `--selftest` flag for headless CI smoke testing.
+- `README.md` referenced deleted `requirements-*.txt` files and `REFACTOR_PLAN.md` was stale.
+
+### Done
+
+1. `packaging/ml_studio.spec` — PyInstaller `--onedir` specification including `ml_studio/assets`, serving templates, `recipes/`, and `examples/`, hidden imports for `sklearn`, `scipy`, `pandas`, `pyarrow`, `statsmodels`, `sqlalchemy`, `yaml`, `pyqtgraph`, version from `ml_studio.__version__`, and app icon `assets/icons/ai.ico`.
+2. `.github/workflows/release.yml` — tag-triggered Windows release workflow running `--selftest`, `pyinstaller`, packaging ZIP + SHA-256 checksum, and uploading release assets.
+3. `ml_studio/main.py` — added `--selftest` (`run_selftest()`): builds `MainWindow` offscreen, loads `examples/sales_demo.csv`, trains a quick model, populates `EvaluatePage`, and exits `0`.
+4. Rewrote `README.md` and replaced `REFACTOR_PLAN.md` with `ROADMAP.md`.
+
+### Acceptance checked
+
+- `python -m ml_studio.main --selftest` exits `0` offscreen.
+- `python scripts/check_rules.py` passes with `0` violations.
+
+### Files touched
+
+- `ml_studio/main.py`
+- `packaging/ml_studio.spec` (new)
+- `.github/workflows/release.yml` (new)
+- `README.md`
+- `ROADMAP.md` (new, replaces `REFACTOR_PLAN.md`)
+- `docs/PROGRESS.md`

@@ -3,109 +3,92 @@
 ![Python Version](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![Framework](https://img.shields.io/badge/Framework-PyQt6-green.svg)
 
-Privacy-first desktop **tabular ML lab** for data scientists: import → prepare → train → evaluate → predict — all local, with leakage-safe training and frozen inference artifacts.
+**Trustworthy, local machine learning and time-series forecasting for spreadsheet users and data scientists** — with zero data leakage, honest baseline verdicts, recursive multi-step forecasting, drift monitoring, and one-click FastAPI + mobile QR export.
 
-**Author:** Saeed Ur Rehman
+![Machine Learning Studio Desktop](app_running.png)
 
 ---
 
-## What works today
+## Problem Statement
 
-- **Correctness (Phase 0)** — Train/test split **before** prep/encoder fit; `InferencePipeline` stores Prepare pipeline + feature/target LabelEncoders; predictions inverse-decode class labels; categorical round-trip tested
-- **Projects** — `.mlstudio` archives store metadata, dataset, schema roles, and prepare pipeline; experiment ledger (`.experiments.json`); autosave when a path exists
-- **Import** — CSV, Excel, Parquet, Feather, Arrow, ORC, SQLite, JSON (optional deps for some formats)
-- **Profiling + plots** — async stats/quality; Data Plots tab (histograms, missingness, correlation)
-- **Prepare** — visual pipeline (impute, encode, scale, outliers, feature eng, selection) + recipes + preview
-- **Train** — 5-step wizard (Task → Data → Model → Tune → Run); Classification / Regression / Clustering / Anomaly; Optuna/Grid; **AutoML leaderboard** → pick winner → train
-- **Evaluate** — experiment history, metric details, confusion matrix / residual plots
-- **Models / Predict** — registry, joblib/ZIP export with pipeline hash, single + batch predict, permutation importance (SHAP optional), **PSI/KS drift**
-- **CLI** — `train` / `evaluate` / `predict` / `automl` on folder projects (same Trainer path)
-- **GUI** — lab theme (teal-on-graphite), readiness Home, run-state chip, Ctrl+K palette
+Most AutoML desktop tools and notebook scripts quietly leak test/validation rows into preprocessing (imputers, scalers, encoders), lose categorical label mappings at inference time, or shuffle time-series data so the future leaks into training. **Machine Learning Studio** enforces a strict scientific contract:
 
-## Not finished / limited
+1. **Split raw data first**: Every preprocessing transform, `AutoEncode` step, and target encoder is fitted on the training split (or per-fold CV training split) only.
+2. **Frozen `InferencePipeline` artifact**: Bundles the fitted preprocessing pipeline, feature schema, target classes, training reference distributions (`reference_stats`), forecast history tail, and SHA-256 integrity manifest into a single portable artifact.
+3. **Honest Model Verdict**: Automatically compares every model against a `Dummy` baseline and flags overfitting gaps, suspicious perfection / target leakage, class imbalance, small-data risks, and CV instability.
 
-- Dual persistence remains: GUI `.mlstudio` vs CLI folder `project.json` (CLI train/predict work on folder projects)
-- Custom Python transform still hidden
-- True time-series forecasters (TS = regression models + time CV)
-- Full ONNX UI path (joblib export is primary; ONNX helper exists)
+---
 
-See [REFACTOR_PLAN.md](REFACTOR_PLAN.md) for history.
+## Product Tour & Screenshots
+
+| Page | Capabilities | Preview |
+|------|--------------|---------|
+| **Data** | Delimiter-sniffed CSV/TSV, Excel sheets, SQLite tables, Parquet/Feather/ORC/JSONL preview; vectorized 1M-row filter/sort; async profiling & top values | ![Data & Shell](app_running.png) |
+| **Prepare** | Visual preprocessing pipeline, column roles (`feature`, `target`, `id`, `group`, `weight`, `time_index`, `drop`), YAML recipes (`standard_tabular`, `numeric_only`, `timeseries_ready`) | ![Prepare](ml_studio/assets/icons/Screenshot.png) |
+| **Train** | 5-step wizard (`Task` → `Data` → `Model` → `Tune` → `Run`), leak-free AutoML leaderboard (cheapest-first), Optuna & Grid Search, chronological & group-aware splits | ![Train](app_running.png) |
+| **Evaluate** | Honest `VerdictBanner`, PyQtGraph ROC / PR / Confusion Matrix / Parity / Residual / Feature Importance charts, walk-forward **Backtest** tab, ReportLab A4 **PDF Model Report**, optional aggregate-only AI explanation | ![Evaluate](app_running.png) |
+| **Predict & Forecast** | Schema-validated single inputs, preflighted batch prediction, recursive multi-step **Forecast** tab with 80% empirical prediction intervals, **Drift** tab (PSI, KS / Chi² p-values, histogram overlay, CSV+PDF export) | ![Predict](app_running.png) |
+| **Models & API** | Per-project model registry, **Export as API** (standalone PyQt6-free FastAPI microservice + Dockerfile), **Serve locally** (`QProcess` + live logs), and mobile **QR code** (`{"url","key","name"}`) | ![Models](app_running.png) |
+
+> To record a 60-second demo GIF: run `python main.py`, import `examples/sales_demo.csv`, set `date` → `time_index` and `sales` → `target`, apply the `timeseries_ready` recipe, train `Ridge`, inspect the **Backtest** chart + **Export report (PDF)**, then click **Serve locally** on the **Models** page to display the mobile QR code.
+
+---
+
+## Installation
+
+Requires **Python 3.10+**.
+
+```bash
+git clone https://github.com/BINEARY-BEATS/Machine-Learning-Studio.git
+cd Machine-Learning-Studio
+python -m venv venv
+venv\Scripts\activate          # Windows (or: source venv/bin/activate on Linux/macOS)
+pip install -e ".[all,dev]"
+```
+
+Optional dependency groups in `pyproject.toml`:
+- `ml`: `xgboost`, `lightgbm`, `optuna`, `shap`, `imbalanced-learn`, `holidays`
+- `io`: `openpyxl`, `fsspec`, `s3fs`, `gcsfs`, `chardet`
+- `serve`: `fastapi`, `uvicorn`, `httpx`, `qrcode`
+- `report`: `reportlab`, `matplotlib`
+- `dev`: `pytest`, `pytest-cov`, `pytest-qt`, `ruff`, `pre-commit`
+
+---
+
+## Quickstart with `examples/sales_demo.csv`
+
+```bash
+# 1. Regenerate the 730-day retail sales demo dataset (optional)
+python scripts/make_demo_data.py
+
+# 2. Run the headless offscreen self-test (imports sales_demo.csv and trains a model)
+python -m ml_studio.main --selftest
+
+# 3. Launch the desktop studio
+python main.py
+```
 
 ---
 
 ## Architecture
 
-```
-ml_studio/
-├── app/          # config, theme, logger, DI container
-├── core/         # ML logic (no Qt imports)
-├── transforms/   # preprocessing registry
-├── gui/          # presentation only
-├── assets/
-└── tests/
+```mermaid
+flowchart LR
+  GUI["ml_studio/gui (PyQt6 Pages, Widgets, Workers)"] --> CORE["ml_studio/core (Trainer, Forecast, Drift, Serving, Security)"]
+  CORE --> TRANSFORMS["ml_studio/transforms (Leak-Free BaseTransform Registry)"]
+  CORE --> ARTIFACT["InferencePipeline (pipeline.joblib + metadata.json + schema.json)"]
+  ARTIFACT --> FASTAPI["Exported FastAPI Service (/health, /schema, /predict, /forecast)"]
 ```
 
-**Import rule:** `gui` / `app` → `core`; never `core` → `gui`.
-
-**Inference contract:** every registered model is an `InferencePipeline` (prep + encoders + estimator). Predict never re-fits.
+- **Strict layer boundary**: `gui/` and `app/` import `core/`; `core/` never imports `PyQt6`.
+- **Background workers**: Heavy tasks (`DatasetLoadWorker`, `ProfilingWorker`, `TrainingWorker`, `AutoMLWorker`, `BatchPredictWorker`, `ForecastWorker`, `DriftWorker`, `ReportWorker`, `ExplainerWorker`) run off the UI thread.
 
 ---
 
-## Getting Started
+## Honest Limitations
 
-### Prerequisites
+- **Tabular & time-series focus**: Designed for structured tabular datasets (up to ~1M rows in-memory) and univariate/exogenous time-series forecasting. Deep learning, raw image/audio/video training, and distributed multi-node clusters are out of scope.
+- **Pickle trust boundary**: Trained estimators use `joblib` (`pickle`) protected by a SHA-256 manifest in `metadata.json`. Only open `.mlstudio` archives and model artifacts from sources you trust.
+- **Custom Python transform**: Hidden from the GUI picker by default for safety.
 
-Python 3.10+ and pip.
-
-### Installation
-
-```sh
-git clone https://github.com/BINEARY-BEATS/Machine-Learning-Studio.git
-cd Machine-Learning-Studio
-python -m venv venv
-venv\Scripts\activate        # Windows
-pip install -r requirements-ml-extras.txt
-pip install -r requirements-dev.txt   # optional, for tests
-```
-
-### Run
-
-```sh
-python main.py
-```
-
-### CLI (folder projects with `project.json`)
-
-```sh
-python -m ml_studio.cli project create myproj
-python -m ml_studio.cli data load data.csv --project myproj
-python -m ml_studio.cli project set-target myproj y
-python -m ml_studio.cli train myproj --model logistic_regression
-python -m ml_studio.cli evaluate myproj
-python -m ml_studio.cli predict myproj batch.csv --out scored.csv
-python -m ml_studio.cli automl myproj
-```
-
-Note: the GUI uses `.mlstudio` zip projects; the CLI uses directory-based `api.Project`. Both use the same `Trainer` / `InferencePipeline` correctness path.
-
----
-
-## Testing
-
-```sh
-pytest ml_studio/tests --cov=ml_studio/core
-```
-
-Correctness suite: `ml_studio/tests/core/test_correctness_phase0.py`, `test_e2e_categorical.py`.
-
----
-
-## Workflow
-
-1. Create/open a project  
-2. Import dataset → wait for async profile → set target role on Prepare  
-3. Build preprocessing pipeline (optional)  
-4. Train or AutoML → Evaluate (plots + durable runs)  
-5. Predict (single / batch / drift) → export from Models  
-
-For upgrade history, see [REFACTOR_PLAN.md](REFACTOR_PLAN.md).
+See [ROADMAP.md](ROADMAP.md) and [docs/PROGRESS.md](docs/PROGRESS.md) for the complete engineering status and roadmap.
