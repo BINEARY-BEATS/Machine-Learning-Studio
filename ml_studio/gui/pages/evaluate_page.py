@@ -29,6 +29,7 @@ from ml_studio.gui.pages.evaluate_charts import (
     fill_backtest_tab,
     fill_per_class_table,
     render_charts,
+    run_evaluate_ai_explain,
 )
 from ml_studio.gui.pages.evaluate_clusters import build_clusters_table, fill_clusters_table
 from ml_studio.gui.widgets.card import Card
@@ -51,40 +52,18 @@ class EvaluatePage(BasePage):
         super().__init__(container, parent)
 
     def _build_ui(self) -> None:
-        header = QHBoxLayout()
-        title = QLabel("Model Evaluation")
-        title.setObjectName("PageTitle")
-        header.addWidget(title)
-        header.addStretch()
-        self._btn_report = QPushButton("Export report (PDF)")
-        self._btn_report.setObjectName("GhostButton")
-        self._btn_report.setEnabled(False)
-        self._btn_report.clicked.connect(self.report_requested.emit)
-        header.addWidget(self._btn_report)
-        self._count_label = QLabel("0 experiments")
-        header.addWidget(self._count_label)
-        self._layout.addLayout(header)
+        self._layout.addLayout(self._build_header())
         self._verdict_banner = VerdictBanner()
         self._layout.addWidget(self._verdict_banner)
-
-        self._metric_cards = QGridLayout()
-        self._primary_card = StatCard("Primary metric", metric_key="r2")
-        self._cv_card = StatCard("CV mean")
-        self._duration_card = StatCard("Duration")
-        self._rows_card = StatCard("Train rows")
-        for i, card in enumerate(
-            (self._primary_card, self._cv_card, self._duration_card, self._rows_card)
-        ):
-            self._metric_cards.addWidget(card, 0, i)
-            self._metric_cards.setColumnStretch(i, 1)
-        self._layout.addLayout(self._metric_cards)
-
+        self._ai_explain_label = QLabel("")
+        self._ai_explain_label.setWordWrap(True)
+        self._ai_explain_label.hide()
+        self._layout.addWidget(self._ai_explain_label)
+        self._build_metric_cards()
         overview = self._build_overview()
         self._charts_host, self._charts_layout = build_charts_host()
         self._per_class_table = build_per_class_table()
-        self._backtest_host, self._backtest_table, self._backtest_chart = build_backtest_host(
-            self._mode
-        )
+        self._backtest_host, self._backtest_table, self._backtest_chart = build_backtest_host(self._mode)
         self._tabs = PillTabs(
             [
                 ("Overview", "chart", overview),
@@ -95,7 +74,6 @@ class EvaluatePage(BasePage):
             mode=self._mode,
         )
         self._layout.addWidget(self._tabs, 1)
-
         self._empty = EmptyState(
             "No experiments yet",
             "Train a model to see metrics, semantic warnings, and run history here.",
@@ -108,6 +86,37 @@ class EvaluatePage(BasePage):
         self._empty.set_action(go_train)
         self._layout.addWidget(self._empty, 1)
         self._refresh_leaderboard()
+
+    def _build_header(self) -> QHBoxLayout:
+        header = QHBoxLayout()
+        title = QLabel("Model Evaluation")
+        title.setObjectName("PageTitle")
+        header.addWidget(title)
+        header.addStretch()
+        self._btn_explain_ai = QPushButton("Explain results")
+        self._btn_explain_ai.setObjectName("GhostButton")
+        self._btn_explain_ai.setEnabled(False)
+        self._btn_explain_ai.clicked.connect(lambda: self.explain_results())
+        header.addWidget(self._btn_explain_ai)
+        self._btn_report = QPushButton("Export report (PDF)")
+        self._btn_report.setObjectName("GhostButton")
+        self._btn_report.setEnabled(False)
+        self._btn_report.clicked.connect(self.report_requested.emit)
+        header.addWidget(self._btn_report)
+        self._count_label = QLabel("0 experiments")
+        header.addWidget(self._count_label)
+        return header
+
+    def _build_metric_cards(self) -> None:
+        self._metric_cards = QGridLayout()
+        self._primary_card = StatCard("Primary metric", metric_key="r2")
+        self._cv_card = StatCard("CV mean")
+        self._duration_card = StatCard("Duration")
+        self._rows_card = StatCard("Train rows")
+        for i, card in enumerate((self._primary_card, self._cv_card, self._duration_card, self._rows_card)):
+            self._metric_cards.addWidget(card, 0, i)
+            self._metric_cards.setColumnStretch(i, 1)
+        self._layout.addLayout(self._metric_cards)
 
     def _wrap(self, widget: QWidget) -> QWidget:
         box = QWidget()
@@ -270,16 +279,9 @@ class EvaluatePage(BasePage):
         empty = len(self._runs) == 0
         self._empty.setVisible(empty)
         self._tabs.setVisible(not empty)
-        for card in (
-            self._primary_card,
-            self._cv_card,
-            self._duration_card,
-            self._rows_card,
-        ):
+        for card in (self._primary_card, self._cv_card, self._duration_card, self._rows_card):
             card.setVisible(not empty)
-        self._count_label.setText(
-            f"{len(self._runs)} experiment{'s' if len(self._runs) != 1 else ''}"
-        )
+        self._count_label.setText(f"{len(self._runs)} experiment{'s' if len(self._runs) != 1 else ''}")
         self._leaderboard.setRowCount(len(self._runs))
         for i, run in enumerate(self._runs):
             score = self._primary_score(run.task, run.metrics)
@@ -291,9 +293,7 @@ class EvaluatePage(BasePage):
             self._leaderboard.setItem(i, 3, QTableWidgetItem(cv_text))
             self._leaderboard.setItem(i, 4, QTableWidgetItem(f"{run.duration_sec:.1f}s"))
             self._leaderboard.setItem(i, 5, QTableWidgetItem(run.dataset_name))
-            self._leaderboard.setItem(
-                i, 6, QTableWidgetItem(run.timestamp.strftime("%H:%M:%S"))
-            )
+            self._leaderboard.setItem(i, 6, QTableWidgetItem(run.timestamp.strftime("%H:%M:%S")))
 
     def _on_run_selected(self) -> None:
         rows = self._leaderboard.selectionModel().selectedRows()
@@ -335,6 +335,10 @@ class EvaluatePage(BasePage):
         self._verdict_banner.set_verdict(verdict)
         self._selected_run = run
         self._btn_report.setEnabled(True)
+        self._btn_explain_ai.setEnabled(True)
+
+    def explain_results(self, provider=None) -> str:
+        return run_evaluate_ai_explain(self, provider=provider)
 
     def selected_run(self) -> ExperimentRun | None:
         return self._selected_run

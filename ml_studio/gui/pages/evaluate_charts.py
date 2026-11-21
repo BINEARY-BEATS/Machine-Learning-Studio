@@ -68,6 +68,37 @@ def fill_backtest_tab(table: QTableWidget, chart: PlotCard, backtest_data: dict 
     chart.bind("backtest", backtest_data or {})
 
 
+def run_evaluate_ai_explain(page, provider=None) -> str:
+    """Build aggregate-only prompt for the selected run and invoke ExplainerWorker."""
+    from ml_studio.core.ai.explainer import OllamaProvider, PromptBuilder
+    from ml_studio.gui.workers.explainer_worker import ExplainerWorker
+
+    run = page.selected_run()
+    if run is None:
+        return ""
+    prov = provider or _resolve_ai_provider(page) or OllamaProvider()
+    imp = (run.eval_artifacts or {}).get("importance")
+    prompt = PromptBuilder.build_evaluation_prompt(
+        task=run.task,
+        metrics=run.metrics,
+        verdict=run.verdict or (run.metrics or {}).get("verdict"),
+        feature_importance=imp,
+    )
+    text = ExplainerWorker(prov, prompt).do_work()
+    page._ai_explain_label.setText(text)
+    page._ai_explain_label.show()
+    return text
+
+
+def _resolve_ai_provider(page):
+    win = page.window()
+    pages = getattr(win, "_pages", None) or {}
+    settings = pages.get("settings")
+    if settings is not None and hasattr(settings, "build_ai_provider"):
+        return settings.build_ai_provider()
+    return None
+
+
 def fill_per_class_table(table: QTableWidget, per_class: dict | None) -> None:
     if not per_class:
         table.setRowCount(0)

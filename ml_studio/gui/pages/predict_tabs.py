@@ -128,3 +128,41 @@ def _compute_importance(page, dataset, target, features) -> None:
         page._importance_table.setItem(i, 0, QTableWidgetItem(str(name)))
         page._importance_table.setItem(i, 1, QTableWidgetItem(f"{score:.6f}"))
     page._explain_status.setText(f"Computed on {len(aligned):,} rows (max 2000 sample).")
+
+
+def explain_single_prediction_ai(page, provider=None) -> str:
+    """Explain the current single prediction via AI (feature names + signed impacts only unless include_values checked)."""
+    from ml_studio.core.ai.explainer import OllamaProvider, PromptBuilder
+    from ml_studio.core.evaluation.local_explain import top_factors
+    from ml_studio.gui.widgets.schema_form import collect_values
+    from ml_studio.gui.workers.explainer_worker import ExplainerWorker
+
+    if not page._predictor:
+        return ""
+    pipe = getattr(page._predictor, "pipeline", None)
+    values = collect_values(page._inputs)
+    factors = top_factors(pipe, values, k=5) if pipe is not None else []
+    include_vals = bool(page._ai_include_values_cb.isChecked())
+    task_val = getattr(page._task, "value", str(page._task or "REGRESSION"))
+    pred_txt = page._result_label.text().replace("Prediction:", "").strip()
+    prompt = PromptBuilder.build_prediction_prompt(
+        task=task_val,
+        prediction=pred_txt,
+        top_factors=factors,
+        include_values=include_vals,
+        feature_values=values if include_vals else None,
+    )
+    prov = provider or _resolve_ai_provider(page) or OllamaProvider()
+    text = ExplainerWorker(prov, prompt).do_work()
+    page._ai_pred_label.setText(text)
+    page._ai_pred_label.show()
+    return text
+
+
+def _resolve_ai_provider(page):
+    win = page.window()
+    pages = getattr(win, "_pages", None) or {}
+    settings = pages.get("settings")
+    if settings is not None and hasattr(settings, "build_ai_provider"):
+        return settings.build_ai_provider()
+    return None

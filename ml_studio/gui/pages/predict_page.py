@@ -26,6 +26,7 @@ from ml_studio.gui.pages.predict_forecast import (
 from ml_studio.gui.pages.predict_tabs import (
     build_drift_tab,
     build_explain_tab,
+    explain_single_prediction_ai,
     pick_drift_file,
     run_drift,
     run_importance,
@@ -113,21 +114,30 @@ class PredictPage(BasePage):
         scroll.setWidget(form_host)
         card.add_widget(scroll, stretch=1)
         self._explain_check = QCheckBox("Include local explanation (SHAP if available)")
-        card.add_widget(self._explain_check)
+        self._ai_include_values_cb = QCheckBox("Include values when using AI explanation")
+        self._ai_include_values_cb.setChecked(False)
         self._predict_btn = QPushButton("Predict")
         self._predict_btn.setObjectName("PrimaryButton")
         constrain_primary_button(self._predict_btn)
         self._predict_btn.clicked.connect(self._run_single)
+        self._explain_ai_btn = QPushButton("Explain this prediction")
+        self._explain_ai_btn.setObjectName("GhostButton")
+        self._explain_ai_btn.clicked.connect(lambda: self.explain_prediction_ai())
         self._validation_banner = QLabel("")
         self._validation_banner.setObjectName("ValidationError")
         self._validation_banner.hide()
         self._result_label = QLabel("")
         self._result_label.setWordWrap(True)
         self._result_label.setObjectName("SectionTitle")
+        self._ai_pred_label = QLabel("")
+        self._ai_pred_label.setWordWrap(True)
+        self._ai_pred_label.hide()
         self._proba_host = QVBoxLayout()
-        card.add_widget(self._predict_btn)
-        card.add_widget(self._validation_banner)
-        card.add_widget(self._result_label)
+        for w in (
+            self._explain_check, self._ai_include_values_cb, self._predict_btn,
+            self._explain_ai_btn, self._validation_banner, self._result_label, self._ai_pred_label,
+        ):
+            card.add_widget(w)
         card.add_layout(self._proba_host)
         layout.addWidget(card, 1)
         return box
@@ -269,3 +279,6 @@ class PredictPage(BasePage):
 
     def export_forecast_csv(self, out_path=None):
         return export_forecast(self, out_path=out_path)
+
+    def explain_prediction_ai(self, provider=None) -> str:
+        return explain_single_prediction_ai(self, provider=provider)
