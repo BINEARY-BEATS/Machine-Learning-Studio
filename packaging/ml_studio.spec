@@ -1,10 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller --onedir build specification for Machine Learning Studio."""
 
+import sys
 from pathlib import Path
-import ml_studio
 
 ROOT = Path(SPECPATH).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import ml_studio
+
 VERSION = ml_studio.__version__
 ICON_PATH = ROOT / "assets" / "icons" / "ai.ico"
 
