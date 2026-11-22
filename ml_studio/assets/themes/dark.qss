@@ -544,3 +544,140 @@
     #SidebarHoverTitle { color: #E8EEF0; font-size: 12px; font-weight: 700; background: transparent; }
     #SidebarHoverSub { color: #8B9A9E; font-size: 11px; background: transparent; }
     
+
+    #DataPageTitle {
+        color: #E8EEF0; font-size: 28px; font-weight: 700; background: transparent;
+    }
+    #DataDatasetPill {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 5px;
+        padding: 2px 8px; font-size: 11px; font-weight: 600;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #DataMetaText { color: #8B9A9E; font-size: 12px; background: transparent; }
+    #DataGhostBtn {
+        background-color: #141A1C; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 6px;
+        padding: 7px 14px; font-size: 12px; font-weight: 600;
+    }
+    #DataGhostBtn:hover {
+        border-color: #2DD4BF; background-color: #1A2226;
+    }
+    #DataTabBar { border-bottom: 1px solid #1F282C; background: transparent; }
+    #DataTabBtn {
+        background: transparent; border: none;
+        border-bottom: 2px solid transparent; border-radius: 0px;
+        padding: 8px 2px 10px 2px; min-width: 0px;
+        color: #8B9A9E; font-size: 13px; font-weight: 500;
+    }
+    #DataTabBtn:hover { color: #E8EEF0; }
+    #DataTabBtn[active="true"] {
+        color: #E8EEF0; font-weight: 600; border-bottom: 2px solid #2DD4BF;
+    }
+    #DataTabCountBadge {
+        background-color: rgba(251, 191, 36, 0.22); color: #FBBF24;
+        border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 8px;
+        padding: 0px 6px; font-size: 10px; font-weight: 700;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    
+
+    QLineEdit#SearchBar[rectSearch="true"] {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 8px; padding: 7px 12px; padding-left: 30px;
+    }
+    QLineEdit#SearchBar[rectSearch="true"]:focus { border-color: #2DD4BF; }
+    #DataTableCard {
+        background-color: rgba(20, 26, 28, 0.92); border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #DataTableFooter { border-top: 1px solid #1F282C; background: transparent; }
+    QTableView#DataGridView, QTableWidget#ProfileTable {
+        background-color: transparent; border: none; gridline-color: #1F282C;
+        alternate-background-color: rgba(26, 34, 38, 0.45);
+        selection-background-color: rgba(45, 212, 191, 0.14);
+        selection-color: #E8EEF0;
+    }
+    QTableView#DataGridView QHeaderView, QTableView#DataGridView QHeaderView::section,
+    QTableView#DataGridView QTableCornerButton::section {
+        background-color: transparent; color: #8B9A9E;
+        border: none; border-bottom: 1px solid #1F282C;
+        padding: 0 6px;
+        font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11px;
+    }
+    QTableWidget#ProfileTable QHeaderView { background-color: transparent; border: none; }
+    QTableWidget#ProfileTable QHeaderView::section {
+        background-color: transparent; color: #8B9A9E;
+        border: none; border-bottom: 1px solid #1F282C;
+        padding: 8px 10px; font-size: 11px; font-weight: 500;
+    }
+    
+    #DataKpiCard {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #DataKpiEyebrow {
+        color: #8B9A9E; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.9px; background: transparent;
+    }
+    #DataKpiNumber { color: #E8EEF0; font-size: 22px; font-weight: 700; background: transparent; }
+    #DataKpiPrimary { color: #2DD4BF; font-size: 22px; font-weight: 700; background: transparent; }
+    #DataKpiHeadline { color: #E8EEF0; font-size: 14px; font-weight: 600; background: transparent; }
+    #DataTypeChip {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 5px;
+        padding: 1px 7px; font-size: 11px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #DataTargetBadge {
+        background-color: rgba(45, 212, 191, 0.14); color: #2DD4BF;
+        border: 1px solid rgba(45, 212, 191, 0.40); border-radius: 5px;
+        padding: 1px 7px; font-size: 10px; font-weight: 700;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    
+
+    #DataPanelCard {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #DataPanelTitle { color: #E8EEF0; font-size: 15px; font-weight: 700; background: transparent; }
+    #DataStatChip {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 6px;
+        padding: 4px 10px; font-size: 11px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #DataLinkBtn {
+        background: transparent; border: none; color: #2DD4BF;
+        font-size: 12px; font-weight: 600; min-width: 0px; padding: 0px;
+    }
+    #DataLinkBtn:hover { color: #5EEAD4; }
+    #DataColCheckChip {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #1F282C; border-radius: 6px;
+        padding: 0px; font-size: 11px;
+    }
+    
+
+    #QualityFilterPill {
+        background-color: #141A1C; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 14px;
+        padding: 4px 12px; font-size: 11px; font-weight: 600; min-width: 0px;
+    }
+    #QualityFilterPill:hover { border-color: #2DD4BF; color: #E8EEF0; }
+    #QualityFilterPill[active="true"] {
+        background-color: rgba(45, 212, 191, 0.14); color: #2DD4BF; border-color: rgba(45, 212, 191, 0.50);
+    }
+    #QualityWarnPill {
+        background-color: rgba(251, 191, 36, 0.16); color: #FBBF24;
+        border: 1px solid rgba(251, 191, 36, 0.42); border-radius: 5px;
+        padding: 2px 7px; font-size: 10px; font-weight: 700;
+    }
+    #QualityErrPill {
+        background-color: rgba(248, 113, 113, 0.16); color: #F87171;
+        border: 1px solid rgba(248, 113, 113, 0.42); border-radius: 5px;
+        padding: 2px 7px; font-size: 10px; font-weight: 700;
+    }
+    #QualityIssueRow { border-top: 1px solid #1F282C; background: transparent; }
+    
