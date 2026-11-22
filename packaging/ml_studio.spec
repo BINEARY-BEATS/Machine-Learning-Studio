@@ -53,6 +53,14 @@ for _pkg in ("xgboost", "lightgbm"):
         hiddenimports += _h
     except Exception:
         pass
+try:
+    import xgboost as _xgb
+    _xgb_lib = Path(_xgb.__file__).resolve().parent / "lib"
+    if _xgb_lib.exists():
+        for _dll in _xgb_lib.glob("*.dll"):
+            binaries.append((str(_dll), "xgboost/lib"))
+except Exception:
+    pass
 
 a = Analysis(
     [str(ROOT / "ml_studio" / "main.py")],

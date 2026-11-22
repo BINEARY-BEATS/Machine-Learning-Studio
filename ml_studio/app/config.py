@@ -68,7 +68,7 @@ def check_dependencies(
         try:
             import_module(spec.module)
             available.append(spec.module)
-        except ImportError:
+        except Exception:
             if spec.required:
                 missing.append(f"{spec.pip_name} — {spec.description}")
     if not required_only:
