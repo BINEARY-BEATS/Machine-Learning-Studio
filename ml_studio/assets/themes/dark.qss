@@ -7,6 +7,9 @@
     QMainWindow, #CentralWidget, #GalleryRoot {
         background-color: #0C1012;
     }
+    QScrollArea, QScrollArea > QWidget#qt_scrollarea_viewport, QScrollArea > QWidget > QWidget {
+        background-color: transparent; border: none;
+    }
     #Sidebar {
         background-color: #141A1C;
         border-right: 1px solid #2A3538;
@@ -297,5 +300,166 @@
     QDialog, QListWidget {
         background-color: #141A1C; color: #E8EEF0;
         border: 1px solid #2A3538; border-radius: 4px;
+    }
+    
+
+    QScrollArea#HomeScrollArea, #HomeStack, #HomeWelcomeRoot, #HomePipelineRoot {
+        background: transparent; border: none;
+    }
+    #HomeEyebrow {
+        color: #2DD4BF; font-size: 11px; font-weight: 700;
+        letter-spacing: 1px; background: transparent;
+    }
+    #HomeHeroTitle {
+        color: #E8EEF0; font-size: 32px; font-weight: 700;
+        background: transparent;
+    }
+    #HomeHeroSubtitle { color: #8B9A9E; font-size: 14px; background: transparent; }
+    #HomePrivacyText { color: #8B9A9E; font-size: 11px; background: transparent; }
+    #HomeSectionEyebrow {
+        color: #8B9A9E; font-size: 11px; font-weight: 600;
+        letter-spacing: 1px; background: transparent;
+    }
+    #HomeSampleCard {
+        background-color: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.45);
+        border-radius: 10px;
+    }
+    #HomeActionCard {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #HomeActionTitle { color: #E8EEF0; font-size: 15px; font-weight: 600; background: transparent; }
+    #HomeActionDesc { color: #8B9A9E; font-size: 12px; background: transparent; }
+    #HomeActionGhostBtn {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 6px;
+        padding: 7px 14px; font-size: 12px; font-weight: 600; min-height: 18px;
+    }
+    #HomeActionGhostBtn:hover {
+        border-color: #2DD4BF; background-color: rgba(45, 212, 191, 0.08);
+    }
+    
+
+    #WelcomeStepCard {
+        background-color: rgba(20, 26, 28, 0.72); border: 1px dashed #2A3538;
+        border-radius: 10px;
+    }
+    #WelcomeStepCard:hover { border-color: #2DD4BF; }
+    #WelcomeStepNum {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 11px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+        font-size: 11px; font-weight: 600;
+    }
+    #WelcomeStepTitle { color: #E8EEF0; font-size: 14px; font-weight: 600; background: transparent; }
+    #WelcomeStepDesc { color: #8B9A9E; font-size: 12px; background: transparent; }
+    #SupportedTasksBar {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #HomeTaskPill {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #1F282C; border-radius: 4px;
+        padding: 2px 7px; font-size: 11px; font-weight: 500;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    
+
+    #HomePipelineTitle {
+        color: #E8EEF0; font-size: 26px; font-weight: 700;
+        background: transparent;
+    }
+    #HomeMetaText { color: #8B9A9E; font-size: 13px; background: transparent; }
+    #HomeTargetBadge {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 4px;
+        padding: 2px 8px; font-size: 12px; font-weight: 600;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #PipelineCanvas {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 12px;
+    }
+    #SuggestedNextPill {
+        background-color: #2DD4BF; color: #0C1012;
+        border-radius: 9px; padding: 2px 10px;
+        font-size: 11px; font-weight: 700;
+    }
+    
+
+    #PipelineStageCard {
+        background-color: rgba(12, 16, 18, 0.78); border: 1px solid #2A3538;
+        border-radius: 10px;
+    }
+    #PipelineStageCard:hover { border-color: #2DD4BF; }
+    #PipelinePrepareCard {
+        background-color: rgba(45, 212, 191, 0.05); border: 1.5px dashed #2DD4BF;
+        border-radius: 10px;
+    }
+    #PipelinePrepareCard[configured="true"] {
+        background-color: rgba(12, 16, 18, 0.78); border: 1px solid #2A3538;
+    }
+    #StageTitle { color: #E8EEF0; font-size: 14px; font-weight: 700; background: transparent; }
+    #StageStatLine { color: #8B9A9E; font-size: 12px; background: transparent; }
+    #StageSubtleDesc { color: #8B9A9E; font-size: 12px; background: transparent; }
+    
+
+    #StageOptionalPill {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 9px;
+        padding: 1px 8px; font-size: 10px; font-weight: 500;
+    }
+    #StageStatusPill {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 9px;
+        padding: 1px 8px; font-size: 10px; font-weight: 600;
+    }
+    #StageStatusPill[ready="true"] {
+        background-color: rgba(45, 212, 191, 0.14); color: #2DD4BF;
+        border-color: rgba(45, 212, 191, 0.45);
+    }
+    #MiniRunCard {
+        background-color: #1A2226; border: 1px solid #1F282C;
+        border-radius: 6px;
+    }
+    #MiniRunTask { color: #8B9A9E; font-size: 10px; background: transparent; }
+    #MiniRunModel { color: #E8EEF0; font-size: 12px; font-weight: 600; background: transparent; }
+    QLabel#StageFooterLink, QPushButton#StageFooterLink {
+        background: transparent; border: none; color: #8B9A9E;
+        font-size: 11px; padding: 0 1px; font-weight: 500;
+    }
+    QLabel#StageFooterLink:hover, QPushButton#StageFooterLink:hover { color: #2DD4BF; }
+    #HomeModeChip, QPushButton#HomeModeChip {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 4px;
+        padding: 3px 8px; min-width: 0px; font-size: 11px; font-weight: 500;
+    }
+    QPushButton#HomeModeChip:hover { border-color: #2DD4BF; color: #2DD4BF; }
+    
+
+    #HomeTelemetryCard {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #HomeTimelineTitle { color: #E8EEF0; font-size: 12px; font-weight: 600; background: transparent; }
+    #HomeTimelineMeta {
+        color: #8B9A9E; font-size: 11px; background: transparent;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #HomeMetricBox {
+        background-color: rgba(12, 16, 18, 0.72); border: 1px solid #1F282C;
+        border-radius: 8px;
+    }
+    #HomeMetricKey {
+        color: #8B9A9E; font-size: 11px; background: transparent;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #HomeMetricValPrimary {
+        color: #2DD4BF; font-size: 16px; font-weight: 700;
+        font-family: Consolas, 'Cascadia Mono', monospace; background: transparent;
+    }
+    #HomeMetricVal {
+        color: #E8EEF0; font-size: 16px; font-weight: 700;
+        font-family: Consolas, 'Cascadia Mono', monospace; background: transparent;
     }
     

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ml_studio.app.theme_qss_home import build_home_qss
 from ml_studio.app.theme_tokens import (
     FONT_SANS,
     RADIUS,
@@ -31,6 +32,7 @@ def build_stylesheet(mode: ThemeMode) -> str:
         _pill_step_qss(p, s, r),
         _nav_qss(p, s, r),
         _run_state_qss(p, s, r),
+        build_home_qss(p, s, r),
     ]
     return "\n".join(sections)
 
@@ -44,6 +46,9 @@ def _base_qss(p, s, r) -> str:
     }}
     QMainWindow, #CentralWidget, #GalleryRoot {{
         background-color: {p.background};
+    }}
+    QScrollArea, QScrollArea > QWidget#qt_scrollarea_viewport, QScrollArea > QWidget > QWidget {{
+        background-color: transparent; border: none;
     }}
     #Sidebar {{
         background-color: {p.surface};
