@@ -48,9 +48,10 @@ class MainWindow(QMainWindow):
         ensure_runtime_dirs()
         write_theme_files()
         self.controller = AppController(container)
-        self._theme = ThemeMode.LIGHT
+        self._theme = ThemeMode.DARK
         self._current_page = "home"
         self._followup_profile = False
+        self._stay_on_home_after_load = False
 
         self.setWindowTitle("Machine Learning Studio")
         self.setMinimumSize(900, 600)
@@ -61,6 +62,7 @@ class MainWindow(QMainWindow):
         self._pages["home"].wire_empty_actions(
             self._new_project, self._open_project, self._import_dataset
         )
+        self._pages["settings"].set_theme_selection(self._theme)
         self._apply_theme()
         self.controller.new_project()
         self._sync_project_name()
@@ -140,6 +142,11 @@ class MainWindow(QMainWindow):
         self._pages["home"]._new_btn.clicked.connect(self._new_project)
         self._pages["home"]._open_btn.clicked.connect(self._open_project)
         self._pages["home"]._import_btn.clicked.connect(self._import_dataset)
+        self._pages["home"].navigate_requested.connect(self._navigate)
+        self._pages["home"].data_tab_requested.connect(self._open_data_tab)
+        self._pages["home"].predict_tab_requested.connect(self._open_predict_tab)
+        self._pages["home"].load_sample_requested.connect(self._load_sample_dataset)
+        self._pages["home"].start_api_requested.connect(self._open_serve_api)
         self._pages["data"]._import_btn.clicked.connect(self._import_dataset)
         self._pages["data"]._empty_import_btn.clicked.connect(self._import_dataset)
         self._pages["data"]._optimize_btn.clicked.connect(self._optimize_memory)
@@ -401,6 +408,43 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, "Error", str(exc))
 
+    def _load_sample_dataset(self) -> None:
+        from ml_studio.gui.pages.home_state import sample_dataset_path
+
+        path = sample_dataset_path()
+        if not path.exists():
+            self._toast.show_message(f"Sample dataset not found: {path.name}", variant="warning")
+            return
+        self._stay_on_home_after_load = True
+        self._pages["data"].set_loading(True, "Loading California housing sample…")
+        self.controller.load_dataset(
+            path,
+            self._on_dataset_loaded,
+            self._on_worker_progress,
+            self._on_worker_error,
+            self._on_worker_finished,
+            options={"name": "california_housing"},
+        )
+
+    def _open_data_tab(self, index: int) -> None:
+        self._navigate("data")
+        tabs = getattr(self._pages["data"], "_tabs", None)
+        if tabs is not None and hasattr(tabs, "set_index"):
+            tabs.set_index(index)
+
+    def _open_predict_tab(self, index: int) -> None:
+        self._navigate("predict")
+        tabs = getattr(self._pages["predict"], "_tabs", None)
+        if tabs is not None and hasattr(tabs, "set_index"):
+            tabs.set_index(index)
+
+    def _open_serve_api(self) -> None:
+        self._navigate("models")
+        models_page = self._pages.get("models")
+        table = getattr(models_page, "_table", None)
+        if table is not None and table.rowCount() > 0 and not table.selectedIndexes():
+            table.selectRow(0)
+
     def _import_dataset(self) -> None:
         path = self.controller.pick_dataset_path(self)
         if not path:
@@ -422,7 +466,10 @@ class MainWindow(QMainWindow):
         self._pages["data"].set_loading(False)
         self.controller.on_dataset_loaded(dataset, self._pages)
         self._status.update_from_dataset(dataset)
-        self._navigate("data")
+        stay_home = getattr(self, "_stay_on_home_after_load", False)
+        self._stay_on_home_after_load = False
+        if not stay_home:
+            self._navigate("data")
         self._toast.show_message(f"Imported {dataset.name} ({dataset.row_count:,} rows)", variant="success")
         self._followup_profile = True
 

@@ -19,6 +19,7 @@ datas = [
     (str(ROOT / "ml_studio" / "core" / "serving" / "templates"), "ml_studio/core/serving/templates"),
     (str(ROOT / "recipes"), "recipes"),
     (str(ROOT / "examples"), "examples"),
+    (str(ROOT / "data" / "california_housing.csv"), "data"),
 ]
 binaries = []
 
