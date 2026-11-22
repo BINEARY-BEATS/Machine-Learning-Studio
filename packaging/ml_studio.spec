@@ -3,6 +3,7 @@
 
 import sys
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
 
 ROOT = Path(SPECPATH).resolve().parent
 if str(ROOT) not in sys.path:
@@ -19,6 +20,7 @@ datas = [
     (str(ROOT / "recipes"), "recipes"),
     (str(ROOT / "examples"), "examples"),
 ]
+binaries = []
 
 hiddenimports = [
     "sklearn",
@@ -43,10 +45,19 @@ hiddenimports = [
     "pyqtgraph",
 ]
 
+for _pkg in ("xgboost", "lightgbm"):
+    try:
+        _d, _b, _h = collect_all(_pkg)
+        datas += _d
+        binaries += _b
+        hiddenimports += _h
+    except Exception:
+        pass
+
 a = Analysis(
     [str(ROOT / "ml_studio" / "main.py")],
     pathex=[str(ROOT)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

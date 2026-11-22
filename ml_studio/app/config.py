@@ -76,7 +76,7 @@ def check_dependencies(
             try:
                 import_module(spec.module)
                 available.append(spec.module)
-            except ImportError:
+            except Exception:
                 pass
     return missing, available
 
