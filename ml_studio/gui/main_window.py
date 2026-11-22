@@ -136,6 +136,7 @@ class MainWindow(QMainWindow):
 
     def _connect_signals(self) -> None:
         self._sidebar.navigate.connect(self._navigate)
+        self._sidebar.theme_toggle_requested.connect(self._toggle_theme)
         self._top_bar.command_palette_requested.connect(self._show_command_palette)
         self._top_bar.theme_toggle_requested.connect(self._toggle_theme)
         self._top_bar.project_renamed.connect(self._rename_project)
@@ -268,6 +269,7 @@ class MainWindow(QMainWindow):
         idx = PAGE_KEYS.index(key)
         self._stack.setCurrentIndex(idx)
         self._sidebar.set_active(key)
+        self._sync_sidebar_context()
         self._top_bar.set_breadcrumb(["ML Studio", BREADCRUMBS.get(key, key.title())])
         self._pages[key].on_show()
         self._status.set_message(f"{BREADCRUMBS.get(key, key)} ready")
@@ -309,12 +311,41 @@ class MainWindow(QMainWindow):
         pm = self.container.project_manager
         name = pm.current.name if pm.current else "Untitled Project"
         self._top_bar.set_project_name(name)
+        self._sync_sidebar_context()
+
+    def _sync_sidebar_context(self) -> None:
+        from ml_studio.gui.pages.home_state import build_home_snapshot
+
+        snap = build_home_snapshot(self.controller, self._pages, container=self.container)
+        ds = getattr(self.controller, "current_dataset", None)
+        mem_bytes = getattr(ds, "memory_bytes", 0) if ds is not None else 0
+        mem_mb = mem_bytes / (1024 * 1024) if isinstance(mem_bytes, (int, float)) else 0.0
+        eval_sub = ""
+        for run in snap.runs:
+            if run.primary_value is not None:
+                eval_sub = f"{run.primary_label} {run.primary_value:.3f}"
+                if run.verdict_level:
+                    eval_sub = f"{eval_sub} · {run.verdict_level}"
+                break
+        self._sidebar.update_context(
+            project_name=snap.project_name,
+            dataset_name=snap.dataset_name if ds is not None else None,
+            row_count=snap.row_count,
+            col_count=snap.col_count,
+            memory_mb=mem_mb,
+            prepare_steps=snap.prepare_steps,
+            runs_count=len(snap.runs),
+            models_count=snap.models_count,
+            eval_sub=eval_sub,
+            latest_model=snap.latest_model_label,
+        )
 
     def _rename_project(self, name: str) -> None:
         pm = self.container.project_manager
         if pm.current and name:
             pm.current.name = name
             self._pages["home"].refresh_stats(self.controller, self._pages)
+            self._sync_sidebar_context()
 
     def _show_command_palette(self) -> None:
         palette = CommandPalette(self, self._theme)
@@ -466,6 +497,7 @@ class MainWindow(QMainWindow):
         self._pages["data"].set_loading(False)
         self.controller.on_dataset_loaded(dataset, self._pages)
         self._status.update_from_dataset(dataset)
+        self._sync_sidebar_context()
         stay_home = getattr(self, "_stay_on_home_after_load", False)
         self._stay_on_home_after_load = False
         if not stay_home:
@@ -490,6 +522,7 @@ class MainWindow(QMainWindow):
     def _on_optimize_complete(self, result) -> None:
         msg = self.controller.apply_optimize_result(result, self._pages)
         self._status.update_from_dataset(self.controller.current_dataset)
+        self._sync_sidebar_context()
         self._toast.show_message(msg, variant="success")
         self._followup_profile = True
 
@@ -654,6 +687,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Quality gate", message)
             return
         self._sidebar.set_run_state("ready")
+        self._sync_sidebar_context()
         self._navigate("evaluate")
         self._toast.show_message(message, variant="success")
 

@@ -22,12 +22,18 @@ class StatusDotWidget(QWidget):
     ) -> None:
         super().__init__(parent)
         self._active = active
+        self._token_override: str | None = None
         self._diameter = diameter
         self._mode = mode
         self.setFixedSize(diameter + 4, diameter + 4)
 
     def set_active(self, active: bool) -> None:
         self._active = active
+        self._token_override = None
+        self.update()
+
+    def set_token(self, token: str) -> None:
+        self._token_override = token
         self.update()
 
     def set_theme_mode(self, mode: ThemeMode) -> None:
@@ -37,7 +43,7 @@ class StatusDotWidget(QWidget):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        token = "primary" if self._active else "text_disabled"
+        token = self._token_override or ("primary" if self._active else "text_disabled")
         color = QColor(color_token(self._mode, token))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(color)
