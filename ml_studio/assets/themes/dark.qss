@@ -463,3 +463,84 @@
         font-family: Consolas, 'Cascadia Mono', monospace; background: transparent;
     }
     
+
+    #Sidebar {
+        background-color: #141A1C;
+        border-right: 1px solid #1F282C;
+    }
+    #SidebarLogoBadge {
+        background-color: #2DD4BF; color: #0C1012;
+        border-radius: 9px; font-size: 13px; font-weight: 800;
+    }
+    #SidebarBrandTitle {
+        color: #E8EEF0; font-size: 14px; font-weight: 700;
+        background: transparent;
+    }
+    #SidebarBrandSub {
+        color: #8B9A9E; font-size: 11px; background: transparent;
+    }
+    #SidebarCollapseBtn {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 7px;
+        font-size: 13px; font-weight: 600;
+        min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; padding: 0px;
+    }
+    #SidebarCollapseBtn:hover {
+        color: #E8EEF0; border-color: #2DD4BF;
+    }
+    
+
+    #SidebarStatusBar {
+        background-color: rgba(12, 16, 18, 0.72); border: 1px solid #1F282C;
+        border-radius: 8px;
+    }
+    #SidebarStatusBar[collapsed="true"] {
+        background: transparent; border: none;
+    }
+    #SidebarStatusText { color: #E8EEF0; font-size: 12px; font-weight: 600; background: transparent; }
+    #SidebarStatusSub { color: #8B9A9E; font-size: 11px; background: transparent; }
+    #SidebarProjectCard {
+        background-color: #1A2226; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #SidebarProjectCap {
+        color: #8B9A9E; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.9px; background: transparent;
+    }
+    #SidebarProjectName {
+        color: #E8EEF0; font-size: 13px; font-weight: 700; background: transparent;
+    }
+    #SidebarDatasetPill {
+        background-color: rgba(12, 16, 18, 0.72); color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 5px;
+        padding: 2px 8px; font-size: 11px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #NavSection {
+        color: #8B9A9E; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.9px; padding: 8px 6px 4px 6px; background: transparent;
+    }
+    
+
+    #SidebarDivider {
+        background-color: #1F282C; border: none; max-height: 1px; min-height: 1px;
+    }
+    #SidebarMemoryLabel {
+        color: #8B9A9E; font-size: 11px; background: transparent;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #SidebarThemeBtn {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 7px;
+        min-width: 28px; max-width: 28px; min-height: 28px; max-height: 28px; padding: 0px;
+    }
+    #SidebarThemeBtn:hover {
+        border-color: #2DD4BF; background-color: rgba(45, 212, 191, 0.10);
+    }
+    #SidebarHoverPopover {
+        background-color: #1A2226; border: 1px solid #2A3538;
+        border-radius: 8px;
+    }
+    #SidebarHoverTitle { color: #E8EEF0; font-size: 12px; font-weight: 700; background: transparent; }
+    #SidebarHoverSub { color: #8B9A9E; font-size: 11px; background: transparent; }
+    
