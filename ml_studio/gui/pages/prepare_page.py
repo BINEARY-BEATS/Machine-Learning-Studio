@@ -110,7 +110,7 @@ class PreparePage(BasePage):
         titles = QVBoxLayout()
         titles.setSpacing(2)
         eyebrow = QLabel("COLUMN ROLES")
-        eyebrow.setProperty("eyebrow", "true")
+        eyebrow.setObjectName("PrepareEyebrow")
         lbl = QLabel("Dataset schema")
         f = QFont()
         f.setPointSize(11)

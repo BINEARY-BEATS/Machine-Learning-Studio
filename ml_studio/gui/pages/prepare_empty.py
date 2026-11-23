@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -181,13 +182,15 @@ class PrepareEmptyPanel(QWidget):
         lay.addStretch(1)
 
         self._icon = _LayeredStackIcon(mode=self._mode)
+        self._title = self._hero_title()
+        self._subtitle = self._hero_subtitle()
         lay.addWidget(self._icon, alignment=Qt.AlignmentFlag.AlignCenter)
-        lay.addWidget(self._hero_title(), alignment=Qt.AlignmentFlag.AlignCenter)
-        lay.addWidget(self._hero_subtitle(), alignment=Qt.AlignmentFlag.AlignCenter)
+        lay.addWidget(self._title)
+        lay.addWidget(self._subtitle)
         lay.addStretch(1)
 
         eyebrow = QLabel("START FROM A RECIPE")
-        eyebrow.setProperty("eyebrow", "true")
+        eyebrow.setObjectName("PrepareEyebrow")
         lay.addWidget(eyebrow)
         lay.addLayout(self._recipe_row())
 
@@ -210,6 +213,8 @@ class PrepareEmptyPanel(QWidget):
         lbl.setProperty("muted", "true")
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lbl.setWordWrap(True)
+        lbl.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        lbl.setContentsMargins(16, 2, 16, 2)
         return lbl
 
     def _recipe_row(self) -> QHBoxLayout:

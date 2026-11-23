@@ -36,6 +36,10 @@ def _prepare_shell_qss(p: ColorPalette) -> str:
         background-color: {p.surface}; border: 1px solid {p.border_subtle};
         border-radius: 10px;
     }}
+    #PrepareEyebrow {{
+        color: {p.text_muted}; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.8px; background: transparent;
+    }}
     #PrepareNeutralPill {{
         background-color: {p.surface_raised}; color: {p.text_muted};
         border: 1px solid {p.border}; border-radius: 6px;

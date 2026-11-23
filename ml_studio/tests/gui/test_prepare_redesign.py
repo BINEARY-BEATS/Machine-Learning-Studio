@@ -95,3 +95,12 @@ def test_step_config_pill_multiselect_and_theme_roundtrip(qtbot, prepare_page):
 
     prepare_page.set_theme_mode(ThemeMode.LIGHT)
     prepare_page.set_theme_mode(ThemeMode.DARK)
+
+
+def test_prepare_empty_subtitle_does_not_clip(qtbot, prepare_page):
+    prepare_page.resize(980, 660)
+    prepare_page.show()
+    qtbot.wait(20)
+    sub = prepare_page._empty._subtitle
+    assert sub.width() >= 260
+    assert sub.height() >= sub.heightForWidth(sub.width())

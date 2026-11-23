@@ -708,6 +708,10 @@
         background-color: #141A1C; border: 1px solid #1F282C;
         border-radius: 10px;
     }
+    #PrepareEyebrow {
+        color: #8B9A9E; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.8px; background: transparent;
+    }
     #PrepareNeutralPill {
         background-color: #1A2226; color: #8B9A9E;
         border: 1px solid #2A3538; border-radius: 6px;
