@@ -297,6 +297,8 @@ class MainWindow(QMainWindow):
         for page in self._pages.values():
             if hasattr(page, "set_theme_mode"):
                 page.set_theme_mode(self._theme)
+        if hasattr(self, "_progress") and hasattr(self._progress, "set_theme_mode"):
+            self._progress.set_theme_mode(self._theme)
 
     def _toggle_theme(self) -> None:
         self._theme = ThemeMode.DARK if self._theme == ThemeMode.LIGHT else ThemeMode.LIGHT
@@ -579,9 +581,12 @@ class MainWindow(QMainWindow):
         )
         train.set_automl_busy(True, "AutoML running in background — UI stays responsive.")
         self._sidebar.set_run_state("training")
+        n_cv = min(3, max(2, int(config.cv_splits)))
+        n_rows = min(3000, self.controller.current_dataset.row_count)
+        train_n = max(1, int(round(n_rows * (1.0 - config.test_size))))
         self._progress.begin(
             "AutoML leaderboard",
-            f"{config.task.value} · target {config.target_column} · up to 5 models",
+            f"{config.task.value} · target {config.target_column} · up to 5 models · {n_cv}-fold CV on {train_n:,} rows",
         )
         self.controller.start_worker(
             worker,
@@ -623,7 +628,7 @@ class MainWindow(QMainWindow):
                 variant="warning",
             )
         dlg = AutoMLLeaderboardDialog(
-            result.entries, getattr(result, "failures", None), parent=self
+            result.entries, getattr(result, "failures", None), parent=self, mode=self._theme
         )
         dlg.model_chosen.connect(self._on_automl_model_chosen)
         dlg.tune_best_requested.connect(self._on_automl_tune_best)

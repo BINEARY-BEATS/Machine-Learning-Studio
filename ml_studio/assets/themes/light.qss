@@ -923,3 +923,147 @@
         image: none; width: 0px; height: 0px;
     }
     
+
+    #TrainMainCard, #TrainSetupSidebar {
+        background-color: #FFFFFF; border: 1px solid #DCE4E0;
+        border-radius: 10px;
+    }
+    #TrainEyebrow {
+        color: #5C6B66; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.8px; background: transparent;
+    }
+    #TrainStatBox {
+        background-color: rgba(243, 245, 244, 0.72); border: 1px solid #DCE4E0;
+        border-radius: 8px;
+    }
+    #TrainSetupRow { border-bottom: 1px solid #DCE4E0; background: transparent; }
+    #TrainSetupKey { color: #5C6B66; font-size: 12px; background: transparent; }
+    #TrainSetupVal { color: #1A2421; font-size: 12px; font-weight: 600; background: transparent; }
+    #TrainLinkBtn {
+        background: transparent; border: none; color: #0D9488;
+        font-size: 11px; font-weight: 600; padding: 0px 2px; min-width: 0px;
+    }
+    #TrainLinkBtn:hover { text-decoration: underline; }
+    
+
+    #TrainOptionCard {
+        background-color: rgba(243, 245, 244, 0.72); border: 1px solid #C5D0CB;
+        border-radius: 9px;
+    }
+    #TrainOptionCard:hover { border-color: #0D9488; }
+    #TrainOptionCard[selected="true"] {
+        background-color: rgba(13, 148, 136, 0.08); border: 1px solid #0D9488;
+    }
+    #TrainOptionTitle { color: #1A2421; font-size: 13px; font-weight: 700; background: transparent; }
+    #TrainOptionTitle[selected="true"] { color: #0D9488; }
+    #TrainTaskBadge {
+        background-color: rgba(13, 148, 136, 0.14); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.48); border-radius: 5px;
+        padding: 2px 8px; font-size: 10px; font-weight: 600;
+    }
+    #TrainInfoBanner {
+        background-color: rgba(13, 148, 136, 0.08); border: 1px solid rgba(13, 148, 136, 0.48);
+        border-radius: 8px; padding: 10px 14px; color: #5C6B66; font-size: 12px;
+    }
+    #TrainNoticeDashed {
+        background-color: rgba(243, 245, 244, 0.50); border: 1px dashed #C5D0CB;
+        border-radius: 8px; padding: 10px 14px;
+    }
+    
+
+    #TrainFeatureChip {
+        background-color: rgba(243, 245, 244, 0.72); color: #1A2421;
+        border: 1px solid #DCE4E0; border-radius: 8px;
+        padding: 8px 12px; font-size: 12px; font-weight: 500; text-align: left;
+    }
+    #TrainFeatureChip:hover { border-color: #0D9488; }
+    #TrainFeatureChip[locked="true"] { color: #9AA8A3; }
+    #TrainAlgoPill {
+        background-color: rgba(243, 245, 244, 0.72); color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 8px;
+        padding: 7px 14px; font-size: 12px; font-weight: 600; min-width: 0px;
+        min-height: 18px;
+    }
+    #TrainAlgoPill:hover { border-color: #0D9488; }
+    #TrainAlgoPill[selected="true"] {
+        background-color: rgba(13, 148, 136, 0.12); color: #0D9488; border: 1px solid #0D9488;
+    }
+    #TrainScrollArea QScrollBar:vertical {
+        background: transparent; width: 6px; margin: 2px 0px;
+    }
+    #TrainScrollArea QScrollBar::handle:vertical {
+        background: #C5D0CB; border-radius: 3px; min-height: 24px;
+    }
+    #TrainScrollArea QScrollBar::add-line:vertical, #TrainScrollArea QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+    #TrainFooterSep { border-top: 1px solid #DCE4E0; background: transparent; }
+    
+
+    QSlider#TrainTestSlider::groove:horizontal {
+        background: #EEF2F0; border-radius: 3px; height: 6px;
+    }
+    QSlider#TrainTestSlider::sub-page:horizontal {
+        background: #0D9488; border-radius: 3px; height: 6px;
+    }
+    QSlider#TrainTestSlider::handle:horizontal {
+        background: #FFFFFF; border: 3px solid #0D9488;
+        width: 12px; height: 12px; margin: -6px 0px; border-radius: 9px;
+    }
+    QCheckBox#TrainQuickCheck { color: #1A2421; font-size: 12px; font-weight: 500; spacing: 8px; }
+    QCheckBox#TrainQuickCheck::indicator {
+        width: 16px; height: 16px; border-radius: 4px;
+        border: 1px solid #C5D0CB; background-color: #F3F5F4;
+    }
+    QCheckBox#TrainQuickCheck::indicator:checked {
+        background-color: #0D9488; border-color: #0D9488;
+    }
+    
+
+    QTableWidget#AutoMLTable {
+        background-color: rgba(243, 245, 244, 0.72);
+        border: 1px solid #DCE4E0; border-radius: 8px;
+        gridline-color: transparent; alternate-background-color: transparent;
+        selection-background-color: rgba(13, 148, 136, 0.14); selection-color: #1A2421;
+    }
+    QTableWidget#AutoMLTable::item {
+        border-bottom: 1px solid #DCE4E0; padding: 4px 8px;
+    }
+    QTableWidget#AutoMLTable::item:selected {
+        background-color: rgba(13, 148, 136, 0.14); color: #1A2421;
+    }
+    QTableWidget#AutoMLTable QHeaderView, QTableWidget#AutoMLTable QHeaderView::section {
+        background-color: transparent; color: #5C6B66;
+        border: none; border-bottom: 1px solid #DCE4E0;
+        padding: 3px 8px; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.7px; text-align: left;
+    }
+    
+
+    #ProgressModalCard {
+        background-color: #FFFFFF; border: 1px solid #C5D0CB; border-radius: 12px;
+    }
+    #AutoMLStatusPill[status="running"] {
+        background-color: rgba(180, 83, 9, 0.12); color: #B45309;
+        border: 1px solid rgba(180, 83, 9, 0.45); border-radius: 11px;
+        padding: 3px 10px; font-size: 11px; font-weight: 600;
+    }
+    #AutoMLStatusPill[status="complete"] {
+        background-color: rgba(13, 148, 136, 0.14); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.48); border-radius: 6px;
+        padding: 3px 10px; font-size: 11px; font-weight: 600;
+    }
+    QProgressBar#ProgressBarSlim {
+        background-color: #EEF2F0; border: none; border-radius: 3px;
+        min-height: 6px; max-height: 6px;
+    }
+    QProgressBar#ProgressBarSlim::chunk { background-color: #0D9488; border-radius: 3px; }
+    #ProgressActiveRow {
+        background-color: rgba(180, 83, 9, 0.12); border: 1px solid rgba(180, 83, 9, 0.45); border-radius: 8px;
+    }
+    QListWidget#ProgressLogBox {
+        background-color: rgba(243, 245, 244, 0.78); border: 1px solid #DCE4E0;
+        border-radius: 8px; padding: 6px 8px;
+        font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11px;
+    }
+    
