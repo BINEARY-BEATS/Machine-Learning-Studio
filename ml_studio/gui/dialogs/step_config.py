@@ -1,211 +1,252 @@
-import json
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
-                            QLineEdit, QSpinBox, QDoubleSpinBox, QCheckBox, 
-                            QComboBox, QPushButton, QFormLayout, QWidget, QScrollArea, QListWidget, QListWidgetItem, QGroupBox)
-from PyQt6.QtCore import Qt
+"""Modal configuration dialog for editing a pipeline step's transform parameters."""
 
-from ml_studio.transforms.registry import get as get_transform
+from __future__ import annotations
+
+import json
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDoubleSpinBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ml_studio.app.theme import ThemeMode
+from ml_studio.gui.dialogs.step_config_meta import (
+    build_config_row,
+    make_param_widget,
+    param_description,
+    transform_category,
+)
+from ml_studio.gui.layout_utils import constrain_primary_button
+from ml_studio.transforms.registry import get
+
 
 class MultiSelectWidget(QWidget):
-    def __init__(self, available_options, parent=None):
+    """Toggleable column pill selector matching dark/light Studio styling."""
+
+    def __init__(self, available_options: list[str], parent=None) -> None:
         super().__init__(parent)
-        self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(0, 0, 0, 0)
-        self._list = QListWidget()
-        self._list.setMaximumHeight(100)
-        self._layout.addWidget(self._list)
-        
-        for opt in available_options:
-            item = QListWidgetItem(opt)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Unchecked)
-            self._list.addItem(item)
-            
-    def set_value(self, values):
-        if not values:
+        self._pills: dict[str, QPushButton] = {}
+        self._build_pills(available_options)
+
+    def _build_pills(self, options: list[str]) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(6)
+        if not options:
+            empty = QLabel("All eligible columns will be used")
+            empty.setProperty("muted", "true")
+            root.addWidget(empty)
             return
-        for i in range(self._list.count()):
-            item = self._list.item(i)
-            if item.text() in values:
-                item.setCheckState(Qt.CheckState.Checked)
-            else:
-                item.setCheckState(Qt.CheckState.Unchecked)
-                
-    def get_value(self):
-        values = []
-        for i in range(self._list.count()):
-            item = self._list.item(i)
-            if item.checkState() == Qt.CheckState.Checked:
-                values.append(item.text())
-        return values
+        for row_opts in self._chunk_rows(options):
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            for opt in row_opts:
+                btn = self._create_pill(opt)
+                self._pills[opt] = btn
+                row.addWidget(btn)
+            row.addStretch()
+            root.addLayout(row)
+
+    @staticmethod
+    def _chunk_rows(options: list[str]) -> list[list[str]]:
+        rows: list[list[str]] = [[]]
+        char_count = 0
+        for opt in options:
+            cost = len(opt) + 4
+            if rows[-1] and (len(rows[-1]) >= 5 or char_count + cost > 64):
+                rows.append([])
+                char_count = 0
+            rows[-1].append(opt)
+            char_count += cost
+        return rows
+
+    def _create_pill(self, label: str) -> QPushButton:
+        btn = QPushButton(label)
+        btn.setObjectName("ColumnMultiPill")
+        btn.setCheckable(True)
+        btn.setProperty("selected", "false")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.toggled.connect(lambda on, b=btn: self._sync_pill_style(b, on))
+        return btn
+
+    @staticmethod
+    def _sync_pill_style(btn: QPushButton, on: bool) -> None:
+        btn.setProperty("selected", "true" if on else "false")
+        if btn.style() is not None:
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+
+    def set_value(self, values: list[str]) -> None:
+        selected = set(values or [])
+        for name, btn in self._pills.items():
+            btn.setChecked(name in selected)
+            self._sync_pill_style(btn, name in selected)
+
+    def get_value(self) -> list[str]:
+        return [name for name, btn in self._pills.items() if btn.isChecked()]
+
 
 class StepConfigDialog(QDialog):
-    def __init__(self, transform_name: str, current_params: dict, columns: list[str], parent=None):
+    """Two-column parameter editor modal generated from transform JSON schemas."""
+
+    def __init__(
+        self,
+        transform_name: str,
+        current_params: dict | None = None,
+        columns: list[str] | None = None,
+        parent=None,
+        mode: ThemeMode = ThemeMode.DARK,
+    ) -> None:
         super().__init__(parent)
-        self.transform_class = get_transform(transform_name)
+        self._mode = mode
+        self.transform_name = transform_name
+        self.transform_class = get(transform_name)
         self.current_params = current_params or {}
-        self.available_columns = columns
-        
-        self.schema = self.transform_class.get_schema()
-        self.final_params = None
-        self._fields = {}
-        
+        self.available_columns = columns or []
+        self.schema = self.transform_class.get_schema() if self.transform_class else {}
+        self.final_params: dict = {}
+        self._fields: dict[str, QWidget] = {}
+
+        self.setObjectName("PrepareModal")
         self.setWindowTitle(f"Configure {transform_name}")
-        self.setMinimumWidth(400)
+        self.resize(640, 560)
         self._build_ui()
 
-    def _build_ui(self):
-        layout = QVBoxLayout(self)
-        
+    def _build_ui(self) -> None:
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(10)
+        lay.addLayout(self._build_header())
+        lay.addWidget(self._divider())
+        lay.addWidget(self._build_body(), stretch=1)
+        lay.addLayout(self._build_footer())
+
+    def _build_header(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        title = QLabel(f"Configure {self.transform_name}")
+        font = QFont()
+        font.setPointSize(13)
+        font.setWeight(QFont.Weight.Bold)
+        title.setFont(font)
+        cat_pill = QLabel(transform_category(self.transform_name))
+        cat_pill.setObjectName("StepCategoryChip")
+        close_btn = QPushButton("×")
+        close_btn.setObjectName("PipelineStepIconBtn")
+        close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        close_btn.clicked.connect(self.reject)
+        row.addWidget(title)
+        row.addWidget(cat_pill)
+        row.addStretch()
+        row.addWidget(close_btn)
+        return row
+
+    @staticmethod
+    def _divider() -> QFrame:
+        line = QFrame()
+        line.setObjectName("ConfigRowFrame")
+        line.setFixedHeight(1)
+        return line
+
+    def _build_body(self) -> QScrollArea:
+        container = QWidget()
+        container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        form = QVBoxLayout(container)
+        form.setContentsMargins(0, 0, 4, 0)
+        form.setSpacing(0)
+
+        props = list(self.schema.get("properties", {}).items())
+        if not props:
+            msg = QLabel("This transform has no configurable parameters.")
+            msg.setProperty("muted", "true")
+            form.addWidget(msg)
+        else:
+            for idx, (key, prop_schema) in enumerate(props):
+                cur_val = self.current_params.get(key, prop_schema.get("default"))
+                widget = make_param_widget(key, prop_schema, cur_val, self.available_columns, MultiSelectWidget, self._mode)
+                self._fields[key] = widget
+                desc = param_description(key, prop_schema)
+                form.addWidget(build_config_row(key, desc, widget, idx == len(props) - 1))
+        form.addStretch()
+
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        content = QWidget()
-        self._form = QFormLayout(content)
-        
-        props = self.schema.get("properties", {})
-        for name, prop in props.items():
-            widget = self._create_field(name, prop)
-            if widget:
-                self._fields[name] = widget
-                # special case for QCheckBox to align differently if wanted, but form layout is fine
-                self._form.addRow(name, widget)
-                
-        scroll.setWidget(content)
-        layout.addWidget(scroll)
-        
-        self._error_label = QLabel("")
-        self._error_label.setObjectName("DangerText")
-        self._error_label.setObjectName("DangerText")
-        self._error_label.hide()
-        layout.addWidget(self._error_label)
-        
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-        
-        cancel = QPushButton("Cancel")
-        cancel.clicked.connect(self.reject)
-        btn_layout.addWidget(cancel)
-        
-        save = QPushButton("Save")
-        save.setObjectName("PrimaryButton")
-        save.clicked.connect(self._on_save)
-        btn_layout.addWidget(save)
-        
-        layout.addLayout(btn_layout)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(container)
+        scroll.setMaximumHeight(500)
+        return scroll
 
-    def _create_field(self, name: str, prop: dict):
-        ptype = prop.get("type")
-        default_val = self.current_params.get(name, prop.get("default"))
-        
-        if ptype == "integer":
-            w = QSpinBox()
-            w.setMinimum(prop.get("minimum", -999999))
-            w.setMaximum(prop.get("maximum", 999999))
-            if default_val is not None:
-                w.setValue(int(default_val))
-            return w
-            
-        elif ptype == "number":
-            w = QDoubleSpinBox()
-            w.setMinimum(prop.get("minimum", -999999.0))
-            w.setMaximum(prop.get("maximum", 999999.0))
-            w.setDecimals(4)
-            if default_val is not None:
-                w.setValue(float(default_val))
-            return w
-            
-        elif ptype == "boolean":
-            w = QCheckBox()
-            if default_val is not None:
-                w.setChecked(bool(default_val))
-            return w
-            
-        elif ptype == "string" and "enum" in prop:
-            w = QComboBox()
-            w.addItems([str(x) for x in prop["enum"]])
-            if default_val is not None:
-                w.setCurrentText(str(default_val))
-            return w
-            
-        elif ptype == "string" or ptype == ["number", "string"]:
-            w = QLineEdit()
-            if default_val is not None:
-                w.setText(str(default_val))
-            return w
-            
-        elif ptype == "array":
-            items_type = prop.get("items", {}).get("type")
-            if items_type == "string" and name == "columns":
-                w = MultiSelectWidget(self.available_columns)
-                if default_val is not None:
-                    w.set_value(default_val)
-                return w
-            else:
-                # Fallback for array of numbers/tuples
-                w = QLineEdit()
-                w.setPlaceholderText("JSON format e.g. [1, 2]")
-                if default_val is not None:
-                    w.setText(json.dumps(default_val))
-                return w
-                
-        elif ptype == "object":
-            w = QLineEdit()
-            w.setPlaceholderText("JSON format e.g. {\"A\": 1}")
-            if default_val is not None:
-                w.setText(json.dumps(default_val))
-            return w
-            
-        return QLineEdit()
+    def _build_footer(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self._error_label = QLabel()
+        self._error_label.setProperty("error", "true")
+        self._error_label.setWordWrap(True)
+        row.addWidget(self._error_label, stretch=1)
 
-    def _get_values(self):
-        result = {}
-        props = self.schema.get("properties", {})
-        for name, widget in self._fields.items():
-            ptype = props.get(name, {}).get("type")
-            
-            if isinstance(widget, QSpinBox):
-                result[name] = widget.value()
-            elif isinstance(widget, QDoubleSpinBox):
-                result[name] = widget.value()
-            elif isinstance(widget, QCheckBox):
-                result[name] = widget.isChecked()
-            elif isinstance(widget, QComboBox):
-                result[name] = widget.currentText()
-            elif isinstance(widget, MultiSelectWidget):
-                result[name] = widget.get_value()
-            elif isinstance(widget, QLineEdit):
-                text = widget.text().strip()
-                if not text:
-                    continue
-                if ptype == "array" or ptype == "object":
-                    try:
-                        result[name] = json.loads(text)
-                    except json.JSONDecodeError:
-                        raise ValueError(f"Invalid JSON for {name}")
-                elif ptype == ["number", "string"]:
-                    # Try to parse as float if possible
-                    try:
-                        if "." in text:
-                            result[name] = float(text)
-                        else:
-                            result[name] = int(text)
-                    except ValueError:
-                        result[name] = text
-                else:
-                    result[name] = text
-        return result
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setObjectName("PrepareSecondaryBtn")
+        cancel_btn.clicked.connect(self.reject)
+        save_btn = QPushButton("Save step")
+        save_btn.setObjectName("PrimaryButton")
+        constrain_primary_button(save_btn)
+        save_btn.clicked.connect(self._on_save)
+        row.addWidget(cancel_btn)
+        row.addWidget(save_btn)
+        return row
 
-    def _on_save(self):
-        self._error_label.hide()
-        try:
-            params = self._get_values()
-            # Validation Step R2: Ensure params are valid for the schema
-            transform = self.transform_class(**params)
-            transform.get_schema()  # Implicitly triggers pydantic/dataclass validation if any
-            
-            self.final_params = params
-            self.accept()
-        except Exception as e:
-            self._error_label.setText(str(e))
-            self._error_label.show()
+    def _on_save(self) -> None:
+        self._error_label.clear()
+        parsed: dict = {}
+        for key, widget in self._fields.items():
+            ok, val_or_err = self._parse_widget_value(key, widget)
+            if not ok:
+                self._error_label.setText(str(val_or_err))
+                return
+            parsed[key] = val_or_err
+        self.final_params = parsed
+        self.accept()
 
+    def _parse_widget_value(self, key: str, widget: QWidget) -> tuple[bool, object]:
+        if isinstance(widget, MultiSelectWidget):
+            return True, widget.get_value() or None
+        if isinstance(widget, QComboBox):
+            return True, widget.currentText()
+        if isinstance(widget, QCheckBox):
+            return True, widget.isChecked()
+        if isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+            return True, widget.value()
+        if isinstance(widget, QLineEdit):
+            return self._parse_line_edit(key, widget)
+        return True, None
+
+    @staticmethod
+    def _parse_line_edit(key: str, widget: QLineEdit) -> tuple[bool, object]:
+        text = widget.text().strip()
+        if not text:
+            return True, None
+        type_hint = widget.property("_schema_type") or ""
+        if type_hint in ("array", "object"):
+            try:
+                return True, json.loads(text)
+            except Exception as exc:
+                return False, f"Invalid JSON for '{key}': {exc}"
+        if type_hint == "number|string":
+            try:
+                return True, float(text)
+            except ValueError:
+                return True, text
+        return True, text

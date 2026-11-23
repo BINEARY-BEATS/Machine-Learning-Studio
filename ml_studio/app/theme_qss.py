@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ml_studio.app.theme_qss_data import build_data_qss
 from ml_studio.app.theme_qss_home import build_home_qss
+from ml_studio.app.theme_qss_prepare import build_prepare_qss
 from ml_studio.app.theme_qss_sidebar import build_sidebar_qss
 from ml_studio.app.theme_tokens import (
     FONT_SANS,
@@ -37,6 +38,7 @@ def build_stylesheet(mode: ThemeMode) -> str:
         build_home_qss(p, s, r),
         build_sidebar_qss(p, s, r),
         build_data_qss(p, s, r),
+        build_prepare_qss(p, s, r),
     ]
     return "\n".join(sections)
 

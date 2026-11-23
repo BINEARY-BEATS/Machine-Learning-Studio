@@ -703,3 +703,219 @@
     }
     #QualityIssueRow { border-top: 1px solid #DCE4E0; background: transparent; }
     
+
+    #PreparePanelCard {
+        background-color: #FFFFFF; border: 1px solid #DCE4E0;
+        border-radius: 10px;
+    }
+    #PrepareNeutralPill {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #C5D0CB; border-radius: 6px;
+        padding: 3px 9px; font-size: 11px; font-weight: 600;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #PrepareTealPill {
+        background-color: rgba(13, 148, 136, 0.14); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.45); border-radius: 6px;
+        padding: 3px 9px; font-size: 11px; font-weight: 600;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #PrepareRecipeCard {
+        background-color: rgba(243, 245, 244, 0.72); border: 1px solid #DCE4E0;
+        border-radius: 8px;
+    }
+    #PrepareRecipeCard:hover {
+        border-color: #0D9488; background-color: rgba(13, 148, 136, 0.08);
+    }
+    
+
+    #PrepareRecipeTitle {
+        color: #0D9488; font-size: 12px; font-weight: 700;
+        font-family: Consolas, 'Cascadia Mono', monospace; background: transparent;
+    }
+    #PrepareFlowPill {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #DCE4E0; border-radius: 6px;
+        padding: 3px 9px; font-size: 11px; font-weight: 500;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #PrepareFlowPillActive {
+        background-color: rgba(13, 148, 136, 0.14); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.45); border-radius: 6px;
+        padding: 3px 9px; font-size: 11px; font-weight: 600;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    QComboBox#PrepareRecipeCombo {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 7px;
+        padding: 5px 20px 5px 9px; font-size: 12px; font-weight: 600;
+    }
+    QComboBox#PrepareRecipeCombo:hover { border-color: #0D9488; }
+    QComboBox#PrepareRecipeCombo::drop-down {
+        subcontrol-origin: padding; subcontrol-position: top right;
+        width: 20px; border: none; background: transparent;
+    }
+    QComboBox#PrepareRecipeCombo::down-arrow { image: none; width: 0px; }
+    
+
+    QPushButton#PrepareSecondaryBtn {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 7px;
+        padding: 5px 12px; font-size: 12px; font-weight: 600;
+    }
+    QPushButton#PrepareSecondaryBtn:hover { border-color: #0D9488; }
+    QPushButton#PrepareSecondaryBtn:disabled { color: #9AA8A3; }
+    QListWidget#TransformPickerList QScrollBar:vertical, QDialog#PrepareModal QScrollBar:vertical {
+        background: transparent; width: 6px; margin: 2px 0px;
+    }
+    QListWidget#TransformPickerList QScrollBar::handle:vertical, QDialog#PrepareModal QScrollBar::handle:vertical {
+        background: #C5D0CB; border-radius: 3px; min-height: 24px;
+    }
+    QListWidget#TransformPickerList QScrollBar::add-line:vertical,
+    QListWidget#TransformPickerList QScrollBar::sub-line:vertical,
+    QDialog#PrepareModal QScrollBar::add-line:vertical,
+    QDialog#PrepareModal QScrollBar::sub-line:vertical { height: 0px; }
+    
+
+    QTableWidget#SchemaTable {
+        background-color: transparent; border: none;
+        gridline-color: transparent;
+    }
+    QTableWidget#SchemaTable::item {
+        border-bottom: 1px solid #DCE4E0; padding: 4px 8px;
+    }
+    QTableWidget#SchemaTable QHeaderView, QTableWidget#SchemaTable QHeaderView::section {
+        background-color: transparent; color: #5C6B66;
+        border: none; border-bottom: 1px solid #DCE4E0;
+        padding: 2px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.7px;
+        text-align: left;
+    }
+    #SchemaKindPill {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #C5D0CB; border-radius: 5px;
+        padding: 2px 9px; font-size: 11px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    
+
+    QComboBox#SchemaRoleCombo {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 7px;
+        margin: 5px 6px 5px 0px;
+        padding: 3px 26px 3px 10px; font-size: 12px; font-weight: 500;
+    }
+    QComboBox#SchemaRoleCombo:hover { border-color: #0D9488; }
+    QComboBox#SchemaRoleCombo::drop-down {
+        subcontrol-origin: padding; subcontrol-position: top right;
+        width: 24px; border: none; background: transparent;
+    }
+    QComboBox#SchemaRoleCombo::down-arrow { image: none; width: 0px; }
+    QComboBox#SchemaRoleCombo[isTarget="true"] {
+        background-color: rgba(13, 148, 136, 0.14); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.45); font-weight: 600;
+    }
+    QComboBox#SchemaRoleCombo QAbstractItemView {
+        background-color: #EEF2F0; border: 1px solid #C5D0CB;
+        border-radius: 10px; padding: 6px; outline: 0px;
+    }
+    
+
+    QListWidget#PipelineStepsList {
+        background: transparent; border: none; outline: 0px;
+    }
+    QListWidget#PipelineStepsList::item { background: transparent; border: none; padding: 0px; }
+    #PipelineStepCard {
+        background-color: rgba(243, 245, 244, 0.72); border: 1px solid #C5D0CB;
+        border-radius: 9px;
+    }
+    #PipelineStepCard:hover { border-color: #0D9488; }
+    #PipelineStepIconBtn {
+        background: transparent; border: none; color: #5C6B66;
+        font-size: 12px; font-weight: 600; min-width: 0px; padding: 3px 6px;
+    }
+    #PipelineStepIconBtn:hover { color: #1A2421; }
+    #PipelineStepIconBtn:disabled { color: #9AA8A3; }
+    #PrepareWarnBanner {
+        background-color: rgba(180, 83, 9, 0.10); color: #B45309;
+        border: 1px solid rgba(180, 83, 9, 0.40); border-radius: 7px;
+        padding: 8px 12px; font-size: 12px;
+    }
+    #PrepareDashedAddBtn {
+        background: transparent; color: #0D9488;
+        border: 1px dashed #C5D0CB; border-radius: 8px;
+        padding: 10px 14px; font-size: 12px; font-weight: 600;
+    }
+    #PrepareDashedAddBtn:hover {
+        border-color: #0D9488; background-color: rgba(13, 148, 136, 0.06);
+    }
+    
+
+    #StepCategoryChip {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #C5D0CB; border-radius: 5px;
+        padding: 1px 7px; font-size: 10px; font-weight: 600;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #StepParamChip {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #DCE4E0; border-radius: 5px;
+        padding: 2px 8px; font-size: 11px;
+        font-family: Consolas, 'Cascadia Mono', monospace;
+    }
+    #PrepareEmptyIcon {
+        background-color: rgba(13, 148, 136, 0.14); border: 1px solid rgba(13, 148, 136, 0.45);
+        border-radius: 12px;
+    }
+    
+
+    QDialog#PrepareModal {
+        background-color: #FFFFFF; border: 1px solid #C5D0CB;
+        border-radius: 12px;
+    }
+    QLineEdit#PickerSearchInput {
+        background-color: #F3F5F4; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 8px;
+        padding: 8px 12px 8px 34px; font-size: 12px;
+    }
+    QLineEdit#PickerSearchInput:focus { border-color: #0D9488; }
+    #PickerCategoryPill {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #C5D0CB; border-radius: 14px;
+        padding: 5px 12px; font-size: 11px; font-weight: 600; min-width: 0px;
+    }
+    #PickerCategoryPill:hover { border-color: #0D9488; color: #1A2421; }
+    #PickerCategoryPill[active="true"] {
+        background-color: rgba(13, 148, 136, 0.16); color: #0D9488; border: 1px solid rgba(13, 148, 136, 0.55);
+    }
+    QListWidget#TransformPickerList {
+        background: transparent; border: none; outline: 0px;
+    }
+    
+
+    #ColumnMultiPill {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #C5D0CB; border-radius: 6px;
+        padding: 4px 10px; font-size: 11px; font-weight: 500; min-width: 0px;
+    }
+    #ColumnMultiPill:hover { border-color: #0D9488; color: #1A2421; }
+    #ColumnMultiPill[selected="true"] {
+        background-color: rgba(13, 148, 136, 0.16); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.55); font-weight: 600;
+    }
+    #ConfigRowFrame { border-bottom: 1px solid #DCE4E0; background: transparent; }
+    QSpinBox#StepParamSpin, QDoubleSpinBox#StepParamSpin {
+        background-color: #F3F5F4; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 7px;
+        padding: 6px 28px 6px 10px; min-height: 20px;
+        font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px;
+    }
+    QSpinBox#StepParamSpin:focus, QDoubleSpinBox#StepParamSpin:focus { border-color: #0D9488; }
+    QSpinBox#StepParamSpin::up-button, QDoubleSpinBox#StepParamSpin::up-button,
+    QSpinBox#StepParamSpin::down-button, QDoubleSpinBox#StepParamSpin::down-button {
+        background: transparent; border: none; width: 22px;
+    }
+    QSpinBox#StepParamSpin::up-arrow, QDoubleSpinBox#StepParamSpin::up-arrow,
+    QSpinBox#StepParamSpin::down-arrow, QDoubleSpinBox#StepParamSpin::down-arrow {
+        image: none; width: 0px; height: 0px;
+    }
+    
