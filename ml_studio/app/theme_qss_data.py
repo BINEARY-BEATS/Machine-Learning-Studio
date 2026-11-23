@@ -18,6 +18,7 @@ def build_data_qss(p: ColorPalette, s: dict[int, int], r: dict[str, int]) -> str
     return "\n".join([
         _header_and_tabs_qss(p, s, r),
         _table_and_kpi_qss(p, s, r),
+        _combo_and_pills_qss(p),
         _plots_qss(p),
         _quality_qss(p),
     ])
@@ -128,6 +129,32 @@ def _kpi_cards_qss(p: ColorPalette) -> str:
     """
 
 
+def _combo_and_pills_qss(p: ColorPalette) -> str:
+    act_bg = _rgba(p.primary, 0.16)
+    act_bd = _rgba(p.primary, 0.50)
+    return f"""
+    QComboBox {{
+        background-color: {p.surface_raised}; color: {p.text};
+        border: 1px solid {p.border}; border-radius: 7px;
+        padding: 5px 26px 5px 10px; min-height: 18px;
+    }}
+    QComboBox:hover, QComboBox:focus {{ border-color: {p.primary}; }}
+    QComboBox::drop-down {{
+        subcontrol-origin: padding; subcontrol-position: top right;
+        width: 24px; border: none; background: transparent;
+    }}
+    #PlotMiniPill {{
+        background-color: {p.surface_raised}; color: {p.text_muted};
+        border: 1px solid {p.border_subtle}; border-radius: 6px;
+        padding: 2px 8px; font-size: 11px; font-weight: 600; min-width: 0px;
+    }}
+    #PlotMiniPill:hover {{ border-color: {p.primary}; color: {p.text}; }}
+    #PlotMiniPill[active="true"] {{
+        background-color: {act_bg}; color: {p.primary}; border-color: {act_bd};
+    }}
+    """
+
+
 def _plots_qss(p: ColorPalette) -> str:
     return f"""
     #DataPanelCard {{
@@ -151,6 +178,7 @@ def _plots_qss(p: ColorPalette) -> str:
         border: 1px solid {p.border_subtle}; border-radius: 6px;
         padding: 0px; font-size: 11px;
     }}
+    #DataColCheckChip:hover {{ border-color: {p.primary}; }}
     """
 
 

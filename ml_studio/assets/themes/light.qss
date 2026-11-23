@@ -637,6 +637,27 @@
     }
     
 
+    QComboBox {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 7px;
+        padding: 5px 26px 5px 10px; min-height: 18px;
+    }
+    QComboBox:hover, QComboBox:focus { border-color: #0D9488; }
+    QComboBox::drop-down {
+        subcontrol-origin: padding; subcontrol-position: top right;
+        width: 24px; border: none; background: transparent;
+    }
+    #PlotMiniPill {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #DCE4E0; border-radius: 6px;
+        padding: 2px 8px; font-size: 11px; font-weight: 600; min-width: 0px;
+    }
+    #PlotMiniPill:hover { border-color: #0D9488; color: #1A2421; }
+    #PlotMiniPill[active="true"] {
+        background-color: rgba(13, 148, 136, 0.16); color: #0D9488; border-color: rgba(13, 148, 136, 0.50);
+    }
+    
+
     #DataPanelCard {
         background-color: #FFFFFF; border: 1px solid #DCE4E0;
         border-radius: 10px;
@@ -658,6 +679,7 @@
         border: 1px solid #DCE4E0; border-radius: 6px;
         padding: 0px; font-size: 11px;
     }
+    #DataColCheckChip:hover { border-color: #0D9488; }
     
 
     #QualityFilterPill {
