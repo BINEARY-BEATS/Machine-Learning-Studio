@@ -1182,3 +1182,121 @@
         height: 0px;
     }
     
+
+    QComboBox#PredModelCombo {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 7px;
+        padding: 5px 28px 5px 12px; font-size: 12px; font-weight: 600;
+        min-height: 22px;
+    }
+    QComboBox#PredModelCombo:hover { border-color: #0D9488; }
+    QComboBox#PredModelCombo::drop-down {
+        subcontrol-origin: padding; subcontrol-position: top right;
+        width: 24px; border: none; background: transparent;
+    }
+    QComboBox#PredModelCombo::down-arrow { image: none; width: 0px; }
+    #PredModelBadge {
+        border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600;
+        background-color: #EEF2F0; color: #5C6B66; border: 1px solid #C5D0CB;
+    }
+    #PredModelBadge[loaded="true"] {
+        background-color: rgba(13, 148, 136, 0.12); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.45);
+    }
+    QPushButton#PredTabBtn {
+        background: transparent; color: #5C6B66; border: none;
+        border-bottom: 2px solid transparent; border-radius: 0px;
+        padding: 7px 6px 9px 6px; font-size: 12px; font-weight: 600; min-width: 0px;
+    }
+    QPushButton#PredTabBtn:hover { color: #1A2421; }
+    QPushButton#PredTabBtn[active="true"] {
+        color: #0D9488; border-bottom: 2px solid #0D9488;
+    }
+    #PredTabBadge {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px solid #C5D0CB; border-radius: 4px;
+        padding: 1px 6px; font-size: 10px; font-weight: 600;
+    }
+    #PredTabsHeaderSep { border-bottom: 1px solid #DCE4E0; background: transparent; }
+    
+
+    #PredCard {
+        background-color: #FFFFFF; border: 1px solid #DCE4E0;
+        border-radius: 10px;
+    }
+    #PredSubCard {
+        background-color: rgba(243, 245, 244, 0.55); border: 1px solid #DCE4E0;
+        border-radius: 8px;
+    }
+    #PredEyebrow {
+        color: #5C6B66; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.8px; background: transparent;
+    }
+    #PredColumnChip {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #DCE4E0; border-radius: 5px;
+        padding: 3px 8px; font-size: 11px; font-weight: 500;
+    }
+    QPushButton#PredLinkBtn {
+        background: transparent; border: none; color: #0D9488;
+        font-size: 12px; font-weight: 600; padding: 2px 4px; min-width: 0px;
+    }
+    QPushButton#PredLinkBtn:hover { color: #0F766E; text-decoration: underline; }
+    QPushButton#PredDetailsBtn {
+        background: transparent; border: none; color: #5C6B66;
+        font-size: 11px; font-weight: 500; padding: 1px 2px; min-width: 0px; text-align: left;
+    }
+    QPushButton#PredDetailsBtn:hover { color: #1A2421; }
+    
+
+    #PredErrorBanner {
+        background-color: rgba(220, 38, 38, 0.09); border: 1px solid rgba(220, 38, 38, 0.45);
+        border-radius: 8px;
+    }
+    #PredWarnBanner {
+        background-color: rgba(180, 83, 9, 0.09); border: 1px solid rgba(180, 83, 9, 0.45);
+        border-radius: 8px;
+    }
+    
+
+    #PredDropZone {
+        background-color: rgba(243, 245, 244, 0.55);
+        border: 1px dashed #C5D0CB; border-radius: 10px;
+    }
+    #PredDropZone[dragActive="true"] {
+        border-color: #0D9488; background-color: rgba(13, 148, 136, 0.08);
+    }
+    #PredUploadIconBox {
+        background-color: rgba(13, 148, 136, 0.14);
+        border: 1px solid rgba(13, 148, 136, 0.35); border-radius: 10px;
+    }
+    #PredEmptyChartBox {
+        background-color: rgba(243, 245, 244, 0.55);
+        border: 1px dashed #C5D0CB; border-radius: 9px;
+    }
+    
+
+    QTableWidget#PredTable {
+        background-color: transparent; border: none;
+        gridline-color: transparent; alternate-background-color: transparent;
+        selection-background-color: rgba(13, 148, 136, 0.14); selection-color: #1A2421;
+    }
+    QTableWidget#PredTable::item {
+        border-bottom: 1px solid #DCE4E0; padding: 4px 8px;
+    }
+    QTableWidget#PredTable QHeaderView, QTableWidget#PredTable QHeaderView::section {
+        background-color: transparent; color: #5C6B66;
+        border: none; border-bottom: 1px solid #DCE4E0;
+        padding: 4px 8px; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.7px; text-align: left;
+    }
+    #PredScrollArea QScrollBar:vertical {
+        background: transparent; width: 6px; margin: 2px 0px;
+    }
+    #PredScrollArea QScrollBar::handle:vertical {
+        background: #C5D0CB; border-radius: 3px; min-height: 24px;
+    }
+    #PredScrollArea QScrollBar::add-line:vertical, #PredScrollArea QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+    

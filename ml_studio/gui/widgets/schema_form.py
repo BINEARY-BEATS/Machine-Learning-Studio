@@ -30,6 +30,8 @@ def clear_layout(layout) -> None:
         item = layout.takeAt(0)
         w = item.widget()
         if w is not None:
+            w.hide()
+            w.setParent(None)
             w.deleteLater()
         child = item.layout()
         if child is not None:
@@ -39,18 +41,29 @@ def clear_layout(layout) -> None:
 def build_feature_row(
     col: str, spec: dict | None, parent: QWidget
 ) -> tuple[QWidget, QWidget, QLabel]:
-    """Return (row_widget, input_widget, error_label)."""
-    kind = (spec or {}).get("kind", "")
-    label = QLabel(f"{col}  ·  {kind or 'raw'}")
-    label.setObjectName("TextMuted")
-    inp = _make_input(kind, spec or {})
+    """Return (row_widget, input_widget, error_label) with bold name & right range hint."""
+    info = spec or {}
+    kind = info.get("kind", "")
+    top = QHBoxLayout()
+    top.setContentsMargins(0, 0, 0, 0)
+    top.setSpacing(6)
+    name_lbl = QLabel(str(col))
+    name_lbl.setStyleSheet("font-size: 12px; font-weight: 600; background: transparent;")
+    hint_lbl = QLabel(_range_hint(kind, info))
+    hint_lbl.setObjectName("TextMuted")
+    hint_lbl.setStyleSheet("font-size: 11px; background: transparent;")
+    hint_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    top.addWidget(name_lbl)
+    top.addStretch(1)
+    top.addWidget(hint_lbl)
+    inp = _make_input(kind, info)
     err = QLabel("")
     err.setObjectName("ValidationError")
     err.hide()
     col_box = QVBoxLayout()
     col_box.setContentsMargins(0, 0, 0, 0)
-    col_box.setSpacing(2)
-    col_box.addWidget(label)
+    col_box.setSpacing(4)
+    col_box.addLayout(top)
     col_box.addWidget(inp)
     col_box.addWidget(err)
     wrap = QWidget(parent)
@@ -58,17 +71,26 @@ def build_feature_row(
     return wrap, inp, err
 
 
+def _range_hint(kind: str, spec: dict) -> str:
+    lo, hi = spec.get("min"), spec.get("max")
+    if kind == "numeric" and lo is not None and hi is not None:
+        return f"{lo:g}–{hi:g}"
+    if kind == "categorical" and spec.get("categories"):
+        return f"{len(spec['categories'])} choices"
+    return kind or ""
+
+
 def _make_input(kind: str, spec: dict) -> QWidget:
     if kind == "numeric":
         inp = QLineEdit()
         inp.setValidator(QDoubleValidator())
         lo, hi, ref = spec.get("min"), spec.get("max"), spec.get("ref")
-        bits = []
-        if lo is not None and hi is not None:
-            bits.append(f"{lo:g}–{hi:g}")
         if ref is not None:
-            bits.append(f"ref {ref:g}")
-        inp.setPlaceholderText(" · ".join(bits) if bits else "number (blank = missing)")
+            inp.setPlaceholderText(f"ref {ref:g}")
+        elif lo is not None and hi is not None:
+            inp.setPlaceholderText(f"{lo:g}–{hi:g}")
+        else:
+            inp.setPlaceholderText("number (blank = missing)")
         return inp
     if kind == "categorical":
         box = QComboBox()
@@ -88,6 +110,30 @@ def _make_input(kind: str, spec: dict) -> QWidget:
         inp.setPlaceholderText("ISO datetime (blank = missing)")
         return inp
     return QLineEdit()
+
+
+def fill_typical_values(inputs: dict[str, QWidget], schema: dict[str, dict]) -> None:
+    """Fill empty feature fields (or all fields if none empty) using schema ref/midpoint hints."""
+    any_empty = any(_widget_value(w) == "" for w in inputs.values())
+    for col, w in inputs.items():
+        if any_empty and _widget_value(w) != "":
+            continue
+        _apply_typical(w, schema.get(col) or {})
+
+
+def _apply_typical(w: QWidget, spec: dict) -> None:
+    ref = spec.get("ref")
+    if ref is None and spec.get("min") is not None and spec.get("max") is not None:
+        ref = (float(spec["min"]) + float(spec["max"])) / 2.0
+    if isinstance(w, QLineEdit):
+        val = "0" if ref is None else (f"{ref:g}" if isinstance(ref, (int, float)) else str(ref))
+        w.setText(val)
+    elif isinstance(w, QComboBox):
+        txt = str(ref) if ref is not None else (w.itemText(1) if w.count() > 1 else "")
+        if txt:
+            w.setCurrentText(txt)
+    elif isinstance(w, QCheckBox):
+        w.setCheckState(Qt.CheckState.Checked if ref else Qt.CheckState.Unchecked)
 
 
 def collect_values(inputs: dict[str, QWidget]) -> dict[str, Any]:
