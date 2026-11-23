@@ -156,6 +156,7 @@ class ModelsPage(BasePage):
     def set_theme_mode(self, mode: ThemeMode) -> None:
         self._mode = mode
         self._empty.set_theme_mode(mode)
+        self._verdict_banner.set_theme_mode(mode)
 
     def refresh(self, registry) -> None:
         self._registry = registry

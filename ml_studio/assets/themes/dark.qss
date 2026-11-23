@@ -1067,3 +1067,118 @@
         font-family: Consolas, 'Cascadia Mono', monospace; font-size: 11px;
     }
     
+
+    QComboBox#EvalRunCombo {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 7px;
+        padding: 5px 28px 5px 12px; font-size: 12px; font-weight: 600;
+        min-height: 22px;
+    }
+    QComboBox#EvalRunCombo:hover { border-color: #2DD4BF; }
+    QComboBox#EvalRunCombo::drop-down {
+        subcontrol-origin: padding; subcontrol-position: top right;
+        width: 24px; border: none; background: transparent;
+    }
+    QComboBox#EvalRunCombo::down-arrow { image: none; width: 0px; }
+    #EvalTaskBadge {
+        background-color: #1A2226; color: #8B9A9E;
+        border: 1px solid #2A3538; border-radius: 6px;
+        padding: 4px 10px; font-size: 11px; font-weight: 600;
+    }
+    #EvalPanelCard {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #EvalEyebrow {
+        color: #8B9A9E; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.8px; background: transparent;
+    }
+    
+
+    #VerdictBanner {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #EvalVerdictPill {
+        border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+    }
+    #EvalVerdictPill[level="good"] { background-color: rgba(45, 212, 191, 0.12); color: #2DD4BF; border: 1px solid rgba(45, 212, 191, 0.45); }
+    #EvalVerdictPill[level="fair"], #EvalVerdictPill[level="weak"] {
+        background-color: rgba(251, 191, 36, 0.12); color: #FBBF24; border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+    #EvalVerdictPill[level="unreliable"] { background-color: rgba(248, 113, 113, 0.12); color: #F87171; border: 1px solid rgba(248, 113, 113, 0.45); }
+    #EvalAiWarnBanner {
+        background-color: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.45);
+        border-radius: 9px;
+    }
+    #EvalAiOkBanner, #EvalInsightBanner {
+        background-color: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.45);
+        border-radius: 9px;
+    }
+    QPushButton#EvalAiDetailsBtn, QPushButton#EvalAiCloseBtn {
+        background: transparent; color: #8B9A9E; border: none;
+        padding: 3px 6px; font-size: 12px; font-weight: 500; min-width: 0px;
+    }
+    QPushButton#EvalAiDetailsBtn:hover, QPushButton#EvalAiCloseBtn:hover { color: #E8EEF0; }
+    QPushButton#EvalAiRetryBtn {
+        background-color: #1A2226; color: #E8EEF0;
+        border: 1px solid #2A3538; border-radius: 6px;
+        padding: 4px 12px; font-size: 12px; font-weight: 600; min-width: 0px;
+    }
+    QPushButton#EvalAiRetryBtn:hover { border-color: #2DD4BF; color: #2DD4BF; }
+    
+
+    #EvalKpiCard {
+        background-color: #141A1C; border: 1px solid #1F282C;
+        border-radius: 10px;
+    }
+    #EvalKpiPrimaryCard {
+        background-color: #141A1C; border: 1px solid rgba(45, 212, 191, 0.55);
+        border-radius: 10px;
+    }
+    QPushButton#EvalTabBtn {
+        background: transparent; color: #8B9A9E; border: none;
+        border-bottom: 2px solid transparent; border-radius: 0px;
+        padding: 7px 6px 9px 6px; font-size: 12px; font-weight: 600; min-width: 0px;
+    }
+    QPushButton#EvalTabBtn:hover { color: #E8EEF0; }
+    QPushButton#EvalTabBtn[active="true"] {
+        color: #2DD4BF; border-bottom: 2px solid #2DD4BF;
+    }
+    #EvalTabsHeaderSep { border-bottom: 1px solid #1F282C; background: transparent; }
+    
+
+    QTableWidget#EvalHistoryTable, QTableWidget#EvalMetricsTable, QTableWidget#EvalPerClassTable {
+        background-color: transparent; border: none;
+        gridline-color: transparent; alternate-background-color: transparent;
+        selection-background-color: transparent; selection-color: #E8EEF0;
+    }
+    QTableWidget#EvalHistoryTable::item, QTableWidget#EvalHistoryTable::item:selected {
+        border: none; padding: 0px; background: transparent;
+    }
+    QTableWidget#EvalMetricsTable::item, QTableWidget#EvalPerClassTable::item {
+        border-bottom: 1px solid #1F282C; padding: 0px 8px;
+    }
+    QTableWidget#EvalHistoryTable QHeaderView, QTableWidget#EvalHistoryTable QHeaderView::section,
+    QTableWidget#EvalPerClassTable QHeaderView, QTableWidget#EvalPerClassTable QHeaderView::section {
+        background-color: transparent; color: #8B9A9E;
+        border: none; border-bottom: 1px solid #1F282C;
+        padding: 3px 8px; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.7px; text-align: left;
+    }
+    
+
+    #EvalBacktestIconBox {
+        background-color: rgba(12, 16, 18, 0.70);
+        border: 1px dashed #2A3538; border-radius: 12px;
+    }
+    #EvalScrollArea QScrollBar:vertical {
+        background: transparent; width: 6px; margin: 2px 0px;
+    }
+    #EvalScrollArea QScrollBar::handle:vertical {
+        background: #2A3538; border-radius: 3px; min-height: 24px;
+    }
+    #EvalScrollArea QScrollBar::add-line:vertical, #EvalScrollArea QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+    

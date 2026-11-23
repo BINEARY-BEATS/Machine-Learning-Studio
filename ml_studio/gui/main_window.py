@@ -165,6 +165,7 @@ class MainWindow(QMainWindow):
         self._pages["prepare"].preview_requested.connect(self._run_pipeline_preview)
         self._pages["prepare"].roles_changed.connect(self._on_roles_changed)
         self._pages["evaluate"].report_requested.connect(self._export_evaluate_report)
+        self._pages["evaluate"].navigate_requested.connect(self._navigate)
         self._pages["models"].report_requested.connect(self._export_models_report)
         self._pages["settings"]._theme_cb.currentTextChanged.connect(self._on_settings_theme)
         self._progress.cancel_requested.connect(self._cancel_active_task)
