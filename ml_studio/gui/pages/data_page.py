@@ -29,6 +29,7 @@ from ml_studio.gui.pages.data_page_helpers import (
     detect_target_column,
     populate_profiling_view,
 )
+from ml_studio.gui.pages.data_charts_widgets import CleanComboBox
 from ml_studio.gui.pages.data_plots_tab import DataPlotsTab
 from ml_studio.gui.pages.data_quality_tab import DataQualityTab
 from ml_studio.gui.pages.data_table_widgets import (
@@ -135,7 +136,7 @@ class DataPage(BasePage):
         self._search = SearchBar("Filter rows…")
         self._search.setProperty("rectSearch", "true")
         self._search.search_changed.connect(self._on_filter_changed)
-        self._column_filter = QComboBox()
+        self._column_filter = CleanComboBox(mode=self._mode)
         self._column_filter.addItem("All columns")
         self._column_filter.currentIndexChanged.connect(self._on_filter_changed)
         self._row_count_label = QLabel("Showing 0 of 0 rows")
@@ -288,6 +289,7 @@ class DataPage(BasePage):
         self._mode = mode
         self._empty.set_theme_mode(mode)
         self._tabs.set_theme_mode(mode)
+        self._column_filter.set_theme_mode(mode)
         self._rich_header.set_theme_mode(mode)
         self._cell_delegate.set_theme_mode(mode)
         self._plots_tab.set_theme_mode(mode)
@@ -445,6 +447,10 @@ class DataPage(BasePage):
 
     def on_show(self) -> None:
         self._sync_target_highlight()
+        if self._dataset is not None:
+            target = detect_target_column(self._dataset, self.window())
+            if target != self._plots_tab._target_col:
+                self._plots_tab.set_data(self._dataset.dataframe, target)
         self._update_range_footer()
 
     def _populate_profile(self) -> None:
