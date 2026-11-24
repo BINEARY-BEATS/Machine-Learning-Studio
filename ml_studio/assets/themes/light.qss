@@ -1411,3 +1411,98 @@
         height: 0px;
     }
     
+
+    #SettingsPanelCard {
+        background-color: #FFFFFF; border: 1px solid #DCE4E0;
+        border-radius: 12px;
+    }
+    #SettingsDivider {
+        background-color: #DCE4E0; border: none; min-height: 1px; max-height: 1px;
+    }
+    #SettingsSectionHeading {
+        color: #1A2421; font-size: 14px; font-weight: 700; background: transparent;
+    }
+    #SettingsRowTitle {
+        color: #1A2421; font-size: 13px; font-weight: 600; background: transparent;
+    }
+    #SettingsMutedText {
+        color: #5C6B66; font-size: 12px; background: transparent;
+    }
+    #SettingsOptionalBadge {
+        color: #5C6B66; background-color: #EEF2F0;
+        border: 1px solid #C5D0CB; border-radius: 6px;
+        padding: 2px 8px; font-size: 11px; font-weight: 500;
+    }
+    
+
+    #SettingsSegment {
+        background-color: #EEF2F0; border: 1px solid #C5D0CB;
+        border-radius: 8px;
+    }
+    QPushButton#SettingsSegmentBtn {
+        background: transparent; color: #5C6B66;
+        border: 1px solid transparent; border-radius: 6px;
+        padding: 5px 14px; font-size: 12px; font-weight: 600; min-width: 48px;
+    }
+    QPushButton#SettingsSegmentBtn:hover { color: #1A2421; }
+    QPushButton#SettingsSegmentBtn:checked {
+        background-color: rgba(13, 148, 136, 0.16); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.55);
+    }
+    QFrame#SettingsChoiceCard {
+        background-color: #EEF2F0; border: 1px solid #DCE4E0;
+        border-radius: 10px;
+    }
+    QFrame#SettingsChoiceCard:hover { border-color: #C5D0CB; }
+    QFrame#SettingsChoiceCard[selected="true"] {
+        background-color: rgba(13, 148, 136, 0.08);
+        border: 1px solid rgba(13, 148, 136, 0.62);
+    }
+    #SettingsChoiceTitle {
+        color: #1A2421; font-size: 13px; font-weight: 700; background: transparent;
+    }
+    QFrame#SettingsChoiceCard[selected="true"] #SettingsChoiceTitle { color: #0D9488; }
+    #SettingsChoiceDesc {
+        color: #5C6B66; font-size: 11px; background: transparent;
+    }
+    
+
+    QLineEdit#SettingsInput {
+        background-color: rgba(243, 245, 244, 0.85); color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 8px;
+        padding: 7px 11px; font-size: 12px;
+    }
+    QLineEdit#SettingsInput:focus { border-color: #0D9488; }
+    QPushButton#SettingsTestBtn {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 8px;
+        padding: 6px 14px; font-size: 12px; font-weight: 600;
+    }
+    QPushButton#SettingsTestBtn:hover { border-color: #0D9488; }
+    
+
+    #SettingsPrivacySentCard {
+        background-color: rgba(13, 148, 136, 0.06);
+        border: 1px solid rgba(13, 148, 136, 0.42); border-radius: 10px;
+    }
+    #SettingsPrivacyNeverCard {
+        background-color: rgba(220, 38, 38, 0.05);
+        border: 1px solid rgba(220, 38, 38, 0.36); border-radius: 10px;
+    }
+    #SettingsSentHeader {
+        color: #0D9488; font-size: 11px; font-weight: 700;
+        letter-spacing: 0.7px; background: transparent;
+    }
+    #SettingsNeverHeader {
+        color: #DC2626; font-size: 11px; font-weight: 700;
+        letter-spacing: 0.7px; background: transparent;
+    }
+    #SettingsPrivacyIconOk {
+        color: #0D9488; font-size: 12px; font-weight: 700; background: transparent;
+    }
+    #SettingsPrivacyIconNo {
+        color: #DC2626; font-size: 12px; font-weight: 700; background: transparent;
+    }
+    #SettingsPrivacyText { color: #1A2421; font-size: 12px; background: transparent; }
+    #SettingsPrivacyNote { color: #5C6B66; font-size: 11px; background: transparent; }
+    
