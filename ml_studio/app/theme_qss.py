@@ -5,6 +5,7 @@ from __future__ import annotations
 from ml_studio.app.theme_qss_data import build_data_qss
 from ml_studio.app.theme_qss_evaluate import build_evaluate_qss
 from ml_studio.app.theme_qss_home import build_home_qss
+from ml_studio.app.theme_qss_models import build_models_qss
 from ml_studio.app.theme_qss_predict import build_predict_qss
 from ml_studio.app.theme_qss_prepare import build_prepare_qss
 from ml_studio.app.theme_qss_sidebar import build_sidebar_qss
@@ -45,6 +46,7 @@ def build_stylesheet(mode: ThemeMode) -> str:
         build_train_qss(p, s, r),
         build_evaluate_qss(p, s, r),
         build_predict_qss(p, s, r),
+        build_models_qss(p, s, r),
     ]
     return "\n".join(sections)
 

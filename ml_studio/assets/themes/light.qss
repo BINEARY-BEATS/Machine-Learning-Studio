@@ -1300,3 +1300,83 @@
         height: 0px;
     }
     
+
+    #ModelsPanelCard {
+        background-color: #FFFFFF; border: 1px solid #DCE4E0;
+        border-radius: 10px;
+    }
+    #ModelsSubCard {
+        background-color: rgba(243, 245, 244, 0.55); border: 1px solid #DCE4E0;
+        border-radius: 8px;
+    }
+    #ModelsEyebrow {
+        color: #5C6B66; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.8px; background: transparent;
+    }
+    #SelectionBadge {
+        background-color: rgba(13, 148, 136, 0.14); color: #0D9488;
+        border: 1px solid rgba(13, 148, 136, 0.45); border-radius: 6px;
+        padding: 2px 9px; font-size: 11px; font-weight: 600;
+    }
+    #ModelsQrFrame {
+        background-color: #EEF2F0; color: #5C6B66;
+        border: 1px dashed #C5D0CB; border-radius: 8px;
+        font-size: 11px; font-weight: 600;
+    }
+    QTextEdit#ModelsServeLog {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 6px;
+        padding: 6px 8px; font-size: 11px;
+    }
+    
+
+    QSplitter::handle { background: transparent; }
+    QTableWidget#ModelRegistryTable {
+        background-color: transparent; border: none;
+        gridline-color: transparent; alternate-background-color: transparent;
+        selection-background-color: transparent; selection-color: #1A2421;
+    }
+    QTableWidget#ModelRegistryTable::item, QTableWidget#ModelRegistryTable::item:selected {
+        border: none; padding: 0px; background: transparent;
+    }
+    QTableWidget#ModelRegistryTable QHeaderView, QTableWidget#ModelRegistryTable QHeaderView::section {
+        background-color: transparent; color: #5C6B66;
+        border: none; border-bottom: 1px solid #DCE4E0;
+        padding: 4px 10px; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.7px; text-align: left;
+    }
+    
+
+    QPushButton#ModelsCompactBtn {
+        background-color: #EEF2F0; color: #1A2421;
+        border: 1px solid #C5D0CB; border-radius: 6px;
+        padding: 5px 10px; font-size: 12px; font-weight: 500; min-width: 0px;
+    }
+    QPushButton#ModelsCompactBtn:hover { border-color: #0D9488; color: #1A2421; }
+    QPushButton#ModelsCompactBtn:disabled { color: #9AA8A3; border-color: #DCE4E0; }
+    QPushButton#ModelsPrimaryBtn {
+        background-color: #0D9488; color: #FFFFFF;
+        border: none; border-radius: 6px;
+        padding: 5px 12px; font-size: 12px; font-weight: 600; min-width: 0px;
+    }
+    QPushButton#ModelsPrimaryBtn:hover { background-color: #0F766E; }
+    QPushButton#ModelsPrimaryBtn:disabled { background-color: #C5D0CB; color: #9AA8A3; }
+    QPushButton#ModelsDangerBtn {
+        background: transparent; color: #DC2626;
+        border: 1px solid rgba(220, 38, 38, 0.45); border-radius: 6px;
+        padding: 5px 10px; font-size: 12px; font-weight: 500; min-width: 0px;
+    }
+    QPushButton#ModelsDangerBtn:hover { background-color: rgba(220, 38, 38, 0.12); }
+    QPushButton#ModelsDangerBtn:disabled { color: #9AA8A3; border-color: #DCE4E0; }
+    
+
+    #ModelsScrollArea QScrollBar:vertical {
+        background: transparent; width: 6px; margin: 2px 0px;
+    }
+    #ModelsScrollArea QScrollBar::handle:vertical {
+        background: #C5D0CB; border-radius: 3px; min-height: 24px;
+    }
+    #ModelsScrollArea QScrollBar::add-line:vertical, #ModelsScrollArea QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+    

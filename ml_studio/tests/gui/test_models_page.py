@@ -60,3 +60,22 @@ def test_models_page_on_selection_changed(container, qtbot):
     assert page._detail_title.text() == "Beta"
     assert "Selected" in page._selection_badge.text()
     assert page._btn_view.isEnabled()
+
+
+def test_models_page_table_not_crushed_and_actions_grid(container, qtbot):
+    from PyQt6.QtCore import QSize
+    from PyQt6.QtWidgets import QGridLayout
+
+    page = ModelsPage(container)
+    qtbot.addWidget(page)
+    page.resize(QSize(1020, 640))
+    registry = MagicMock()
+    registry.list_models.return_value = [_make_model("Linear Regression")]
+    page.refresh(registry)
+    page.show()
+    qtbot.wait(20)
+
+    assert isinstance(page._detail_actions, QGridLayout)
+    assert page._table.width() >= 600
+    assert page._serve_qr_label.height() >= 100
+    assert page._btn_report.width() >= 120

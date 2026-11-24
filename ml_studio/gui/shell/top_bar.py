@@ -28,7 +28,8 @@ class TopBar(QFrame):
 
         self._search = SearchBar("Search commands…  Ctrl+K")
         self._search.setReadOnly(True)
-        self._search.setMaximumWidth(400)
+        self._search.setMinimumWidth(265)
+        self._search.setMaximumWidth(380)
         self._search.mousePressEvent = lambda _e: self.command_palette_requested.emit()  # type: ignore[method-assign]
         layout.addWidget(self._search, 0)
 
