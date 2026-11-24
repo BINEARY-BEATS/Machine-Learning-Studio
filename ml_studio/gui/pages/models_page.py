@@ -1,9 +1,9 @@
-"""Model registry with full-width table, Model details panel, action grid, and Local API card."""
+"""Model registry page with empty onboarding view, 2-column table/details, and Local API card."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -13,8 +13,6 @@ from PyQt6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSplitter,
-    QStyle,
-    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -23,54 +21,13 @@ from PyQt6.QtWidgets import (
 
 from ml_studio.app.metric_color import metric_color
 from ml_studio.app.theme import ThemeMode, color_token
-from ml_studio.app.theme_tokens import palette_for
 from ml_studio.gui.layout_utils import configure_table_header
 from ml_studio.gui.pages import models_actions as ma
 from ml_studio.gui.pages import models_serve as ms
 from ml_studio.gui.pages.base_page import BasePage
-from ml_studio.gui.pages.evaluate_tabs import _blend
-from ml_studio.gui.widgets.empty_state import EmptyState
+from ml_studio.gui.pages.models_widgets import ModelsEmptyView, ModelTableDelegate
 from ml_studio.gui.widgets.search_bar import SearchBar
 from ml_studio.gui.widgets.verdict_banner import VerdictBanner
-
-
-class _ModelRowDelegate(QStyledItemDelegate):
-    """Paints #ModelRegistryTable rows cleanly without Windows selection indicator bars."""
-
-    def __init__(self, mode: ThemeMode = ThemeMode.LIGHT, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._mode = mode
-
-    def set_theme_mode(self, mode: ThemeMode) -> None:
-        self._mode = mode
-
-    def sizeHint(self, option, index) -> QSize:
-        sh = super().sizeHint(option, index)
-        return QSize(sh.width() + 26, max(36, sh.height()))
-
-    def paint(self, painter: QPainter, option, index) -> None:
-        p = palette_for(self._mode)
-        painter.save()
-        rect = option.rect
-        selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        if selected:
-            painter.fillRect(rect, _blend(p.surface, p.primary, 0.14))
-            if index.column() == 0:
-                painter.fillRect(rect.left(), rect.top() + 2, 3, max(4, rect.height() - 4), QColor(p.primary))
-        elif option.state & QStyle.StateFlag.State_MouseOver:
-            painter.fillRect(rect, _blend(p.surface, p.surface_raised, 0.55))
-        else:
-            painter.fillRect(rect, QColor(p.surface))
-        painter.setPen(QPen(QColor(p.border_subtle), 1))
-        painter.drawLine(rect.left(), rect.bottom(), rect.right(), rect.bottom())
-        fg = index.data(Qt.ItemDataRole.ForegroundRole)
-        painter.setPen(fg.color() if fg is not None else QColor(p.text if index.column() in (0, 3) else p.text_muted))
-        f = QFont(option.font)
-        f.setWeight(QFont.Weight.DemiBold if index.column() == 0 else QFont.Weight.Normal)
-        painter.setFont(f)
-        txt = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
-        painter.drawText(rect.adjusted(10, 0, -10, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, txt)
-        painter.restore()
 
 
 class ModelsPage(BasePage):
@@ -81,70 +38,85 @@ class ModelsPage(BasePage):
         self._registry = None
         self._models = []
         self._filtered_models = []
-        self._mode = ThemeMode.LIGHT
+        self._selected_model = None
+        self._mode = ThemeMode.DARK
+        self._meta_values: dict[str, QLabel] = {}
         super().__init__(container, parent)
 
     def _build_ui(self) -> None:
-        self._layout.setContentsMargins(20, 16, 20, 16)
+        self._layout.setContentsMargins(20, 14, 20, 14)
         self._layout.setSpacing(10)
         self._layout.addLayout(self._build_header())
 
-        self._search = SearchBar("Search models…")
+        self._search = SearchBar("Search models\u2026")
         self._search.search_changed.connect(self._apply_filter)
         self._layout.addWidget(self._search)
 
-        hint = QLabel("Click a row to select a model. Hold Ctrl and click to select several for Compare.")
-        hint.setObjectName("TextMuted")
-        hint.setWordWrap(True)
-        self._layout.addWidget(hint)
-
-        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
-        splitter.setHandleWidth(10)
-        splitter.addWidget(self._build_table_card())
-        splitter.addWidget(self._build_bottom_panels())
-        splitter.setStretchFactor(0, 2)
-        splitter.setStretchFactor(1, 5)
-        splitter.setSizes([168, 430])
+        splitter.setHandleWidth(12)
+        splitter.addWidget(self._build_left_column())
+        splitter.addWidget(self._build_serve_wrapper())
+        splitter.setStretchFactor(0, 16)
+        splitter.setStretchFactor(1, 10)
+        splitter.setSizes([660, 360])
         self._content_splitter = splitter
         self._layout.addWidget(splitter, 1)
 
-        self._empty = EmptyState("No models registered", "Train a model to populate the registry.", icon_name="clipboard")
+        self._empty = ModelsEmptyView(on_go_train=self._goto_train, mode=self._mode, parent=self)
         self._layout.addWidget(self._empty, 1)
-        self._selected_model = None
+        self._empty.hide()
 
     def _build_header(self) -> QHBoxLayout:
         header = QHBoxLayout()
-        title = QLabel("Model Registry")
-        title.setStyleSheet("font-size: 20px; font-weight: 700; background: transparent;")
+        header.setSpacing(12)
+        left = QVBoxLayout()
+        left.setSpacing(2)
+        title = QLabel("Models")
+        title.setStyleSheet("font-size: 24px; font-weight: 800; background: transparent;")
+        self._subtitle = QLabel("No models registered yet")
+        self._subtitle.setObjectName("ModelsMutedText")
+        left.addWidget(title)
+        left.addWidget(self._subtitle)
         self._refresh_btn = QPushButton("Refresh")
         self._refresh_btn.setObjectName("GhostButton")
         self._refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        header.addWidget(title)
-        header.addStretch()
-        header.addWidget(self._refresh_btn)
+        header.addLayout(left, 1)
+        header.addWidget(self._refresh_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         return header
+
+    def _build_left_column(self) -> QWidget:
+        col = QWidget()
+        lay = QVBoxLayout(col)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        self._table_card = self._build_table_card()
+        lay.addWidget(self._table_card, 0)
+        lay.addWidget(self._build_detail_card(), 1)
+        return col
 
     def _build_table_card(self) -> QFrame:
         card = QFrame()
         card.setObjectName("ModelsPanelCard")
-        card.setMinimumHeight(140)
+        card.setMinimumHeight(86)
+        card.setMaximumHeight(180)
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(14, 10, 14, 10)
-        lay.setSpacing(6)
-        ey = QLabel("REGISTERED MODELS", card)
-        ey.setObjectName("ModelsEyebrow")
+        lay.setContentsMargins(1, 1, 1, 2)
+        lay.setSpacing(0)
         self._table = QTableWidget(card)
         self._table.setObjectName("ModelRegistryTable")
         self._table.setColumnCount(8)
-        self._table.setHorizontalHeaderLabels(["NAME", "VERSION", "TASK", "SCORE", "DATASET", "DATE", "TAGS", "STATUS"])
+        self._table.setHorizontalHeaderLabels(
+            ["NAME", "VERSION", "TASK", "SCORE", "DATASET", "DATE", "TAGS", "STATUS"]
+        )
         configure_table_header(
             self._table.horizontalHeader(),
             contents_cols=(1, 2, 3, 5, 6, 7),
             stretch_cols=(0, 4),
         )
         self._table.horizontalHeader().setStretchLastSection(False)
-        self._table.horizontalHeader().setMinimumSectionSize(56)
+        self._table.horizontalHeader().setMinimumSectionSize(32)
+        self._table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._table.setSelectionMode(QTableWidget.SelectionMode.ExtendedSelection)
@@ -153,22 +125,12 @@ class ModelsPage(BasePage):
         self._table.setMouseTracking(True)
         self._table.verticalHeader().setVisible(False)
         self._table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._table_delegate = _ModelRowDelegate(mode=self._mode, parent=self._table)
+        self._table_delegate = ModelTableDelegate(mode=self._mode, parent=self._table)
         self._table.setItemDelegate(self._table_delegate)
         self._table.itemSelectionChanged.connect(self._show_detail)
         self._table.cellClicked.connect(lambda _r, _c: self._show_detail())
-        lay.addWidget(ey)
         lay.addWidget(self._table, 1)
         return card
-
-    def _build_bottom_panels(self) -> QWidget:
-        row = QWidget()
-        split = QHBoxLayout(row)
-        split.setContentsMargins(0, 0, 0, 0)
-        split.setSpacing(12)
-        split.addWidget(self._build_detail_card(), 11)
-        split.addWidget(self._build_serve_wrapper(), 10)
-        return row
 
     def _build_detail_card(self) -> QFrame:
         outer = QFrame()
@@ -178,11 +140,12 @@ class ModelsPage(BasePage):
         scroll = QScrollArea(outer)
         scroll.setObjectName("ModelsScrollArea")
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidgetResizable(True)
         body = QWidget()
         lay = QVBoxLayout(body)
         lay.setContentsMargins(16, 12, 16, 12)
-        lay.setSpacing(10)
+        lay.setSpacing(7)
 
         top = QHBoxLayout()
         ey = QLabel("MODEL DETAILS", body)
@@ -195,49 +158,64 @@ class ModelsPage(BasePage):
         top.addWidget(self._selection_badge)
 
         self._detail_title = QLabel("No model selected", body)
-        self._detail_title.setStyleSheet("font-size: 18px; font-weight: 700; background: transparent;")
+        self._detail_title.setStyleSheet("font-size: 18px; font-weight: 800; background: transparent;")
         self._detail_title.setWordWrap(True)
         self._verdict_banner = VerdictBanner(body, mode=self._mode)
-        self._detail_meta = QLabel("Click a row in the table to select a model.", body)
-        self._detail_meta.setWordWrap(True)
-        self._detail_meta.setObjectName("TextMuted")
-
         self._detail_actions = self._build_action_grid(body)
+        self._detail_meta = QLabel("Compare needs two or more selected models (Ctrl+click).", body)
+        self._detail_meta.setObjectName("ModelsMutedText")
+        self._detail_meta.setWordWrap(True)
+
         lay.addLayout(top)
         lay.addWidget(self._detail_title)
         lay.addWidget(self._verdict_banner)
-        lay.addWidget(self._detail_meta)
+        lay.addLayout(self._build_meta_chips(body))
         lay.addLayout(self._detail_actions)
+        lay.addWidget(self._detail_meta)
         lay.addStretch(1)
         scroll.setWidget(body)
         ol.addWidget(scroll)
         return outer
 
+    def _build_meta_chips(self, parent: QWidget) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for key, caption in (("task", "Task"), ("score", "Score"), ("version", "Version"), ("dataset", "Dataset")):
+            chip = QFrame(parent)
+            chip.setObjectName("ModelsMetaChip")
+            cl = QVBoxLayout(chip)
+            cl.setContentsMargins(10, 7, 10, 7)
+            cl.setSpacing(2)
+            cap = QLabel(caption, chip)
+            cap.setObjectName("ModelsMutedText")
+            val = QLabel("\u2014", chip)
+            val.setStyleSheet("font-size: 12px; font-weight: 600; background: transparent;")
+            cl.addWidget(cap)
+            cl.addWidget(val)
+            self._meta_values[key] = val
+            row.addWidget(chip, 1)
+        return row
+
     def _build_serve_wrapper(self) -> QFrame:
         outer = QFrame()
         outer.setObjectName("ModelsPanelCard")
+        outer.setMinimumWidth(346)
         ol = QVBoxLayout(outer)
         ol.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea(outer)
         scroll.setObjectName("ModelsScrollArea")
         scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidgetResizable(True)
-        body = QWidget()
-        lay = QVBoxLayout(body)
-        lay.setContentsMargins(14, 12, 14, 12)
         self._serve_card = ms.build_serve_card(self)
         self._serve_card.setObjectName("transparentWidget")
-        if self._serve_card.layout() is not None:
-            self._serve_card.layout().setContentsMargins(2, 2, 2, 2)
-        lay.addWidget(self._serve_card)
-        lay.addStretch(1)
-        scroll.setWidget(body)
+        scroll.setWidget(self._serve_card)
         ol.addWidget(scroll)
         return outer
 
     def _build_action_grid(self, parent: QWidget) -> QGridLayout:
         grid = QGridLayout()
-        grid.setSpacing(8)
+        grid.setSpacing(7)
         self._btn_predict = QPushButton("Predict", parent)
         self._btn_report = QPushButton("Export report (PDF)", parent)
         self._btn_prod = QPushButton("Mark production", parent)
@@ -245,23 +223,12 @@ class ModelsPage(BasePage):
         self._btn_compare = QPushButton("Compare", parent)
         self._btn_export = QPushButton("Export", parent)
         self._btn_rename = QPushButton("Rename", parent)
-        self._btn_notes = QPushButton("Notes/Tags", parent)
+        self._btn_notes = QPushButton("Notes / tags", parent)
         self._btn_delete = QPushButton("Delete", parent)
-        self._action_btns = (
-            self._btn_view,
-            self._btn_compare,
-            self._btn_predict,
-            self._btn_export,
-            self._btn_report,
-            self._btn_rename,
-            self._btn_notes,
-            self._btn_delete,
-            self._btn_prod,
-        )
-        grid_order = (
+        order = (
             (self._btn_predict, "ModelsPrimaryBtn"),
             (self._btn_report, "ModelsCompactBtn"),
-            (self._btn_prod, "ModelsCompactBtn"),
+            (self._btn_prod, "ModelsProdBtn"),
             (self._btn_view, "ModelsCompactBtn"),
             (self._btn_compare, "ModelsCompactBtn"),
             (self._btn_export, "ModelsCompactBtn"),
@@ -269,38 +236,52 @@ class ModelsPage(BasePage):
             (self._btn_notes, "ModelsCompactBtn"),
             (self._btn_delete, "ModelsDangerBtn"),
         )
-        for idx, (btn, obj_name) in enumerate(grid_order):
+        self._action_btns = tuple(btn for btn, _ in order)
+        for idx, (btn, obj_name) in enumerate(order):
             btn.setObjectName(obj_name)
+            btn.setMinimumHeight(30)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setEnabled(False)
             grid.addWidget(btn, idx // 3, idx % 3)
 
+        self._btn_predict.clicked.connect(self._action_predict)
+        self._btn_report.clicked.connect(self.report_requested.emit)
+        self._btn_prod.clicked.connect(self._action_production)
         self._btn_view.clicked.connect(self._action_view)
         self._btn_compare.clicked.connect(self._action_compare)
-        self._btn_predict.clicked.connect(self._action_predict)
         self._btn_export.clicked.connect(self._action_export)
-        self._btn_report.clicked.connect(self.report_requested.emit)
         self._btn_rename.clicked.connect(self._action_rename)
         self._btn_notes.clicked.connect(self._action_notes)
         self._btn_delete.clicked.connect(self._action_delete)
-        self._btn_prod.clicked.connect(self._action_production)
         return grid
+
+    def _goto_train(self) -> None:
+        win = self.window()
+        if hasattr(win, "_navigate"):
+            win._navigate("train")
 
     def set_theme_mode(self, mode: ThemeMode) -> None:
         self._mode = mode
         self._empty.set_theme_mode(mode)
         self._verdict_banner.set_theme_mode(mode)
         self._table_delegate.set_theme_mode(mode)
+        ms.sync_serve_theme(self, mode)
         if self._registry is not None:
             self._apply_filter(self._search.text())
 
     def refresh(self, registry) -> None:
         self._registry = registry
         self._models = registry.list_models()
-        empty = len(self._models) == 0
+        n = len(self._models)
+        empty = n == 0
+        self._subtitle.setText(
+            "No models registered yet"
+            if empty
+            else f"{n} registered model{'s' if n != 1 else ''} \u00b7 Click a row to select. Ctrl+click to select several and compare."
+        )
         self._empty.setVisible(empty)
         self._content_splitter.setVisible(not empty)
-        self._apply_filter("")
+        self._apply_filter("" if not empty else self._search.text())
 
     def _apply_filter(self, query: str) -> None:
         q = query.lower().strip()
@@ -310,38 +291,52 @@ class ModelsPage(BasePage):
         self._table.setRowCount(len(self._filtered_models))
         for i, model in enumerate(self._filtered_models):
             self._fill_model_row(i, model)
+        target_h = min(180, max(82, 34 + 38 * len(self._filtered_models) + 6))
+        self._table_card.setFixedHeight(target_h) if len(self._filtered_models) <= 3 else self._table_card.setMinimumHeight(140)
+        if len(self._filtered_models) > 3:
+            self._table_card.setMaximumHeight(185)
         if self._filtered_models:
             self._table.selectRow(0)
             self._show_detail()
         else:
             self._clear_selection_ui()
 
+    def _primary_score(self, model) -> float | None:
+        m = model.metrics or {}
+        for key in ("r2", "f1", "accuracy", "silhouette"):
+            if isinstance(m.get(key), float):
+                return m[key]
+        return None
+
     def _fill_model_row(self, i: int, model) -> None:
-        score = model.metrics.get("r2") or model.metrics.get("f1") or model.metrics.get("accuracy") or model.metrics.get("silhouette")
-        score_text = f"{score:.4f}" if isinstance(score, float) else "—"
+        score = self._primary_score(model)
+        score_text = f"{score:.4f}" if score is not None else "\u2014"
         name_item = QTableWidgetItem(model.name)
         name_item.setToolTip(model.name)
         self._table.setItem(i, 0, name_item)
         self._table.setItem(i, 1, QTableWidgetItem(f"v{model.version}"))
         self._table.setItem(i, 2, QTableWidgetItem(model.task.value.replace("_", " ").title()))
         score_item = QTableWidgetItem(score_text)
-        if isinstance(score, float):
-            color = metric_color(self._mode, "r2" if model.task.value == "REGRESSION" else "f1", score, model.task.value)
-            score_item.setForeground(QColor(color))
+        if score is not None:
+            col = metric_color(self._mode, "r2" if model.task.value == "REGRESSION" else "f1", score, model.task.value)
+            score_item.setForeground(QColor(col))
         self._table.setItem(i, 3, score_item)
         self._table.setItem(i, 4, QTableWidgetItem(ma.dataset_label(model)))
         self._table.setItem(i, 5, QTableWidgetItem(model.training_timestamp.strftime("%Y-%m-%d")))
-        self._table.setItem(i, 6, QTableWidgetItem(", ".join(model.tags) if model.tags else "—"))
-        status = "archived" if "archived" in (model.tags or []) else "active"
-        status_item = QTableWidgetItem(status)
-        if status == "active":
+        self._table.setItem(i, 6, QTableWidgetItem(", ".join(model.tags) if model.tags else "\u2014"))
+        tags = model.tags or []
+        status = "archived" if "archived" in tags else ("prod" if "production" in tags else "active")
+        status_item = QTableWidgetItem(f"\u25cf {status}")
+        if status != "archived":
             status_item.setForeground(QColor(color_token(self._mode, "success")))
         self._table.setItem(i, 7, status_item)
-        self._table.setRowHeight(i, 36)
+        self._table.setRowHeight(i, 38)
 
     def _clear_selection_ui(self) -> None:
         self._selected_model = None
         self._detail_title.setText("No model selected")
+        for val in self._meta_values.values():
+            val.setText("\u2014")
         self._detail_meta.setText("Click a row in the table to select a model.")
         self._verdict_banner.clear()
         self._selection_badge.hide()
@@ -352,34 +347,26 @@ class ModelsPage(BasePage):
     def _show_detail(self) -> None:
         rows = self._table.selectionModel().selectedRows()
         if not rows:
-            self._clear_selection_ui()
-            return
+            return self._clear_selection_ui()
         row_idx = rows[0].row()
         if row_idx < 0 or row_idx >= len(self._filtered_models):
-            self._clear_selection_ui()
-            return
-        self._selected_model = self._filtered_models[row_idx]
+            return self._clear_selection_ui()
+        model = self._filtered_models[row_idx]
+        self._selected_model = model
         n = len(rows)
         self._selection_badge.setText("Selected" if n == 1 else f"{n} models selected")
         self._selection_badge.show()
-        self._detail_title.setText(self._selected_model.name)
-        task = self._selected_model.task.value
-        score = (
-            self._selected_model.metrics.get("r2")
-            or self._selected_model.metrics.get("f1")
-            or self._selected_model.metrics.get("accuracy")
-            or self._selected_model.metrics.get("silhouette")
-        )
-        score_txt = f"{score:.4f}" if isinstance(score, float) else "—"
-        ds_lbl = ma.dataset_label(self._selected_model)
-        self._detail_meta.setText(
-            f"Task: {task}  ·  Score: {score_txt}  ·  Version: v{self._selected_model.version}  ·  Dataset: {ds_lbl}\n"
-            "View opens details. Compare needs 2+ rows (Ctrl+click)."
-        )
-        self._verdict_banner.set_verdict((self._selected_model.metrics or {}).get("verdict"))
+        self._detail_title.setText(model.name)
+        score = self._primary_score(model)
+        self._meta_values["task"].setText(model.task.value)
+        self._meta_values["score"].setText(f"{score:.4f}" if score is not None else "\u2014")
+        self._meta_values["version"].setText(f"v{model.version}")
+        self._meta_values["dataset"].setText(ma.dataset_label(model))
+        self._detail_meta.setText("Compare needs two or more selected models (Ctrl+click).")
+        self._verdict_banner.set_verdict((model.metrics or {}).get("verdict"))
         for btn in self._action_btns:
             btn.setEnabled(True)
-        self._btn_compare.setEnabled(n >= 1)
+        self._btn_compare.setEnabled(n >= 2)
         ms.update_serve_buttons(self, True)
 
     def _action_rename(self) -> None:

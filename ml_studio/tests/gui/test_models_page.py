@@ -79,3 +79,53 @@ def test_models_page_table_not_crushed_and_actions_grid(container, qtbot):
     assert page._table.width() >= 600
     assert page._serve_qr_label.height() >= 100
     assert page._btn_report.width() >= 120
+
+
+def test_models_page_empty_state_and_go_train_cta(container, qtbot):
+    from ml_studio.gui.pages.models_widgets import ModelsEmptyView
+
+    page = ModelsPage(container)
+    qtbot.addWidget(page)
+    reg = MagicMock()
+    reg.list_models.return_value = []
+    page.refresh(reg)
+    assert isinstance(page._empty, ModelsEmptyView)
+    assert not page._empty.isHidden()
+    assert page._content_splitter.isHidden()
+    assert "No models registered yet" in page._subtitle.text()
+
+    navigated = []
+    page._navigate = lambda target: navigated.append(target)  # type: ignore[attr-defined]
+    win = MagicMock()
+    win._navigate = lambda target: navigated.append(target)
+    page.window = lambda: win  # type: ignore[method-assign]
+    page._goto_train()
+    assert navigated == ["train"]
+
+
+def test_models_page_metadata_chips_and_key_visibility_toggle(container, qtbot):
+    from PyQt6.QtWidgets import QLineEdit
+    from ml_studio.gui.pages.models_widgets import ToggleSwitchCheckBox
+
+    page = ModelsPage(container)
+    qtbot.addWidget(page)
+    reg = MagicMock()
+    m = _make_model("Linear Regression")
+    m.hyperparameters = {"dataset_name": "california_housing"}
+    reg.list_models.return_value = [m]
+    page.refresh(reg)
+
+    assert "1 registered model" in page._subtitle.text()
+    assert page._meta_values["task"].text() == "CLASSIFICATION"
+    assert page._meta_values["version"].text() == "v1"
+    assert page._meta_values["dataset"].text() == "california_housing"
+    assert not page._btn_compare.isEnabled()
+    assert isinstance(page._serve_lan_check, ToggleSwitchCheckBox)
+    assert page._serve_key_edit.echoMode() == QLineEdit.EchoMode.Password
+
+    page._btn_toggle_key.click()
+    assert page._serve_key_edit.echoMode() == QLineEdit.EchoMode.Normal
+    assert page._btn_toggle_key.text() == "Hide"
+    page._btn_toggle_key.click()
+    assert page._serve_key_edit.echoMode() == QLineEdit.EchoMode.Password
+    assert page._btn_toggle_key.text() == "Show"

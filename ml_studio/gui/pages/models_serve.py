@@ -11,22 +11,26 @@ from pathlib import Path
 from typing import Any
 
 from PyQt6.QtCore import QProcess, Qt
-from PyQt6.QtGui import QColor, QGuiApplication, QImage, QPixmap
+from PyQt6.QtGui import QFontDatabase, QGuiApplication
 from PyQt6.QtWidgets import (
-    QCheckBox,
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QTextEdit,
     QVBoxLayout,
-    QWidget,
 )
 
+from ml_studio.app.theme import ThemeMode
 from ml_studio.core.serving.export_api import export_service
-from ml_studio.gui.widgets.card import Card
+from ml_studio.gui.pages.models_widgets import (
+    ToggleSwitchCheckBox,
+    build_qr_payload,
+    render_paused_qr_pixmap,
+    render_qr_pixmap,
+)
 from ml_studio.gui.widgets.tag_chip import TagChip
 
 
@@ -61,133 +65,218 @@ def detect_lan_ip() -> str:
     return "127.0.0.1"
 
 
-def build_qr_payload(url: str, key: str, name: str) -> str:
-    """Return compact JSON string {"url","key","name"} for mobile companion app QR scanning."""
-    return json.dumps({"url": str(url), "key": str(key), "name": str(name)}, separators=(",", ":"))
+def _muted_label(text: str = "") -> QLabel:
+    lbl = QLabel(text)
+    lbl.setObjectName("ModelsMutedText")
+    lbl.setWordWrap(True)
+    return lbl
 
 
-def render_qr_pixmap(payload: str, size: int = 160) -> QPixmap:
-    """Render a QR code string into a QPixmap using ``qrcode`` matrix (no Pillow dependency)."""
-    try:
-        import qrcode
-    except ImportError:
-        pm = QPixmap(size, size)
-        pm.fill(QColor(240, 240, 240))
-        return pm
-    qr = qrcode.QRCode(border=2, box_size=1)
-    qr.add_data(payload)
-    qr.make(fit=True)
-    matrix = qr.get_matrix()
-    n = max(len(matrix), 1)
-    img = QImage(n, n, QImage.Format.Format_RGB32)
-    black = QColor(15, 23, 42).rgb()
-    white = QColor(255, 255, 255).rgb()
-    for y, row in enumerate(matrix):
-        for x, cell in enumerate(row):
-            img.setPixel(x, y, black if cell else white)
-    return QPixmap.fromImage(img).scaled(
-        size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation
-    )
+def _eyebrow(text: str) -> QLabel:
+    lbl = QLabel(text)
+    lbl.setObjectName("ModelsEyebrow")
+    return lbl
 
 
-def build_serve_card(page) -> Card:
-    card = Card("Local API & mobile QR")
-    card.setObjectName("ModelsSubCard")
-    card.add_layout(_build_top_row(page))
-    page._serve_lan_check = QCheckBox("Allow my phone on this network (0.0.0.0)")
-    page._serve_lan_check.toggled.connect(lambda checked: _on_lan_toggled(page, checked))
-    card.add_widget(page._serve_lan_check)
-    page._serve_lan_warning = QLabel("Anyone on your Wi-Fi with the key can call this model.")
-    page._serve_lan_warning.setObjectName("WarningText")
-    page._serve_lan_warning.setWordWrap(True)
-    page._serve_lan_warning.hide()
-    card.add_widget(page._serve_lan_warning)
-    page._serve_fw_hint = QLabel(
-        "Windows Firewall hint: allow inbound TCP on the shown port for Private networks "
-        "if your phone cannot connect."
-    )
-    page._serve_fw_hint.setObjectName("TextMuted")
-    page._serve_fw_hint.setWordWrap(True)
-    page._serve_fw_hint.setMinimumHeight(32)
-    card.add_widget(page._serve_fw_hint)
-    card.add_layout(_build_url_key_rows(page))
-    card.add_layout(_build_qr_and_logs(page))
+def build_serve_card(page) -> QFrame:
+    card = QFrame()
+    card.setObjectName("ModelsPanelCard")
+    lay = QVBoxLayout(card)
+    lay.setContentsMargins(14, 12, 14, 12)
+    lay.setSpacing(6)
+    lay.addLayout(_build_top_row(page))
+    lay.addLayout(_build_action_row(page))
+    div = QFrame(card)
+    div.setObjectName("ModelsDivider")
+    lay.addWidget(div)
+    lay.addLayout(_build_lan_section(page))
+    lay.addLayout(_build_url_section(page))
+    lay.addLayout(_build_key_section(page))
+    lay.addLayout(_build_qr_and_logs(page), 1)
+    _refresh_qr_state(page)
     return card
 
 
 def _build_top_row(page) -> QHBoxLayout:
     row = QHBoxLayout()
-    row.setSpacing(6)
+    title = QLabel("Local API and mobile")
+    title.setStyleSheet("font-size: 15px; font-weight: 700; background: transparent;")
     page._serve_status_chip = TagChip("Stopped", "default")
-    row.addWidget(page._serve_status_chip)
+    row.addWidget(title)
     row.addStretch()
-    page._btn_export_api = QPushButton("Export as API…")
-    page._btn_export_api.setObjectName("ModelsCompactBtn")
-    page._btn_export_api.setEnabled(False)
-    page._btn_export_api.clicked.connect(lambda: export_as_api_dialog(page))
-    page._btn_serve_local = QPushButton("Serve locally")
-    page._btn_serve_local.setObjectName("ModelsPrimaryBtn")
-    page._btn_serve_local.setEnabled(False)
-    page._btn_serve_local.clicked.connect(lambda: start_local_server(page))
-    page._btn_stop_server = QPushButton("Stop")
-    page._btn_stop_server.setObjectName("ModelsCompactBtn")
-    page._btn_stop_server.setEnabled(False)
-    page._btn_stop_server.clicked.connect(lambda: stop_local_server(page))
-    row.addWidget(page._btn_export_api)
-    row.addWidget(page._btn_serve_local)
-    row.addWidget(page._btn_stop_server)
+    row.addWidget(page._serve_status_chip)
     return row
 
 
-def _build_url_key_rows(page) -> QVBoxLayout:
-    col = QVBoxLayout()
-    col.setSpacing(6)
-    url_row = QHBoxLayout()
-    url_row.setSpacing(6)
-    page._serve_url_edit = QLineEdit()
-    page._serve_url_edit.setReadOnly(True)
-    page._serve_url_edit.setPlaceholderText("URL (http://<LAN-IP>:<port>)")
-    btn_copy_url = QPushButton("Copy URL")
-    btn_copy_url.setObjectName("ModelsCompactBtn")
-    btn_copy_url.clicked.connect(lambda: _copy_text(page._serve_url_edit.text()))
-    url_row.addWidget(page._serve_url_edit, 1)
-    url_row.addWidget(btn_copy_url)
-    col.addLayout(url_row)
+def _build_action_row(page) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.setSpacing(6)
+    page._btn_serve_local = QPushButton("Serve locally")
+    page._btn_serve_local.setObjectName("ModelsPrimaryBtn")
+    page._btn_serve_local.clicked.connect(lambda: start_local_server(page))
+    page._btn_stop_server = QPushButton("Stop")
+    page._btn_stop_server.setObjectName("ModelsDangerBtn")
+    page._btn_stop_server.clicked.connect(lambda: stop_local_server(page))
+    page._btn_export_api = QPushButton("Export as API\u2026")
+    page._btn_export_api.setObjectName("ModelsCompactBtn")
+    page._btn_export_api.clicked.connect(lambda: export_as_api_dialog(page))
+    for btn, st in ((page._btn_serve_local, 4), (page._btn_stop_server, 2), (page._btn_export_api, 4)):
+        btn.setEnabled(False)
+        btn.setMinimumHeight(30)
+        btn.setMinimumWidth(0)
+        row.addWidget(btn, st)
+    return row
 
-    key_row = QHBoxLayout()
-    key_row.setSpacing(6)
-    page._serve_key_edit = QLineEdit()
-    page._serve_key_edit.setReadOnly(True)
-    page._serve_key_edit.setPlaceholderText("API Key (X-API-Key)")
-    btn_copy_key = QPushButton("Copy Key")
-    btn_copy_key.setObjectName("ModelsCompactBtn")
-    btn_copy_key.clicked.connect(lambda: _copy_text(page._serve_key_edit.text()))
-    key_row.addWidget(page._serve_key_edit, 1)
-    key_row.addWidget(btn_copy_key)
-    col.addLayout(key_row)
+
+def _build_lan_section(page) -> QVBoxLayout:
+    sec = QVBoxLayout()
+    sec.setSpacing(6)
+    row = QHBoxLayout()
+    row.setSpacing(12)
+    text_col = QVBoxLayout()
+    text_col.setSpacing(2)
+    lbl = QLabel("Allow my phone on this network")
+    lbl.setStyleSheet("font-size: 13px; font-weight: 600; background: transparent;")
+    text_col.addWidget(lbl)
+    text_col.addWidget(_muted_label(
+        "Off: only this computer can reach the API (127.0.0.1). "
+        "Turn on to get an address your phone can open (0.0.0.0)."
+    ))
+    page._serve_lan_check = ToggleSwitchCheckBox(mode=getattr(page, "_mode", ThemeMode.DARK))
+    page._serve_lan_check.setToolTip("Allow my phone on this network (0.0.0.0)")
+    page._serve_lan_check.toggled.connect(lambda checked: _on_lan_toggled(page, checked))
+    row.addLayout(text_col, 1)
+    row.addWidget(page._serve_lan_check, 0, Qt.AlignmentFlag.AlignVCenter)
+    sec.addLayout(row)
+
+    page._serve_lan_warning = QLabel("Anyone on your Wi-Fi with the key can call this model.")
+    page._serve_lan_warning.setObjectName("WarningText")
+    page._serve_lan_warning.setWordWrap(True)
+    page._serve_lan_warning.hide()
+    sec.addWidget(page._serve_lan_warning)
+    page._serve_fw_hint = _muted_label(
+        "Windows Firewall hint: allow inbound TCP on the shown port for Private networks if your phone cannot connect."
+    )
+    sec.addWidget(page._serve_fw_hint)
+    return sec
+
+
+def _serve_input(placeholder: str) -> QLineEdit:
+    mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    mono.setPointSize(9)
+    edit = QLineEdit()
+    edit.setObjectName("ModelsServeInput")
+    edit.setFont(mono)
+    edit.setMinimumWidth(60)
+    edit.setReadOnly(True)
+    edit.setPlaceholderText(placeholder)
+    return edit
+
+
+def _build_url_section(page) -> QVBoxLayout:
+    col = QVBoxLayout()
+    col.setSpacing(5)
+    col.addWidget(_eyebrow("API URL"))
+    row = QHBoxLayout()
+    row.setSpacing(6)
+    page._serve_url_edit = _serve_input("http://127.0.0.1:8000")
+    btn = QPushButton("Copy URL")
+    btn.setObjectName("ModelsCompactBtn")
+    btn.clicked.connect(lambda: _copy_text(page._serve_url_edit.text()))
+    row.addWidget(page._serve_url_edit, 1)
+    row.addWidget(btn)
+    col.addLayout(row)
     return col
 
 
-def _build_qr_and_logs(page) -> QHBoxLayout:
+def _build_key_section(page) -> QVBoxLayout:
+    col = QVBoxLayout()
+    col.setSpacing(5)
+    col.addWidget(_eyebrow("API KEY"))
     row = QHBoxLayout()
-    row.setSpacing(10)
-    page._serve_qr_label = QLabel("QR")
+    row.setSpacing(6)
+    page._serve_key_edit = _serve_input("X-API-Key")
+    page._serve_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+    page._btn_toggle_key = QPushButton("Show")
+    page._btn_toggle_key.setObjectName("ModelsCompactBtn")
+    page._btn_toggle_key.clicked.connect(lambda: _toggle_key_visibility(page))
+    btn_copy = QPushButton("Copy key")
+    btn_copy.setObjectName("ModelsCompactBtn")
+    btn_copy.clicked.connect(lambda: _copy_text(page._serve_key_edit.text()))
+    row.addWidget(page._serve_key_edit, 1)
+    row.addWidget(page._btn_toggle_key)
+    row.addWidget(btn_copy)
+    col.addLayout(row)
+    return col
+
+
+def _toggle_key_visibility(page) -> None:
+    hidden = page._serve_key_edit.echoMode() == QLineEdit.EchoMode.Password
+    page._serve_key_edit.setEchoMode(
+        QLineEdit.EchoMode.Normal if hidden else QLineEdit.EchoMode.Password
+    )
+    page._btn_toggle_key.setText("Hide" if hidden else "Show")
+
+
+def _build_qr_and_logs(page) -> QVBoxLayout:
+    col = QVBoxLayout()
+    col.setSpacing(6)
+    qr_box = QFrame()
+    qr_box.setObjectName("ModelsSubCard")
+    qr_row = QHBoxLayout(qr_box)
+    qr_row.setContentsMargins(8, 8, 10, 8)
+    qr_row.setSpacing(10)
+    page._serve_qr_label = QLabel()
     page._serve_qr_label.setObjectName("ModelsQrFrame")
-    page._serve_qr_label.setFixedSize(108, 108)
+    page._serve_qr_label.setFixedSize(102, 102)
     page._serve_qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    page._serve_qr_note = _muted_label()
+    qr_row.addWidget(page._serve_qr_label)
+    qr_row.addWidget(page._serve_qr_note, 1)
+    col.addWidget(qr_box)
+    col.addWidget(_eyebrow("SERVER LOGS"))
+    mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    mono.setPointSize(8)
     page._serve_log = QTextEdit()
     page._serve_log.setObjectName("ModelsServeLog")
+    page._serve_log.setFont(mono)
     page._serve_log.setReadOnly(True)
-    page._serve_log.setMinimumHeight(108)
+    page._serve_log.setMinimumHeight(88)
     page._serve_log.setMaximumHeight(130)
-    page._serve_log.setPlaceholderText("Server logs…")
-    row.addWidget(page._serve_qr_label)
-    row.addWidget(page._serve_log, 1)
-    return row
+    page._serve_log.setPlaceholderText("Server logs\u2026")
+    col.addWidget(page._serve_log, 1)
+    return col
+
+
+def _refresh_qr_state(page, payload: str | None = None) -> None:
+    lan = bool(getattr(page, "_serve_lan_check", None) and page._serve_lan_check.isChecked())
+    if is_server_running(page) and lan and (payload or getattr(page, "_last_qr_payload", None)):
+        page._serve_qr_label.setPixmap(render_qr_pixmap(payload or page._last_qr_payload, size=92))
+        page._serve_qr_note.setText(
+            "<b>Scan with your phone.</b> Open this address from a phone on the same Wi-Fi network."
+        )
+        return
+    page._serve_qr_label.setPixmap(render_paused_qr_pixmap(92))
+    if not lan:
+        page._serve_qr_note.setText(
+            "<b>QR code is paused.</b> A phone cannot open 127.0.0.1. "
+            "Turn on \u201cAllow my phone on this network\u201d to get a scannable address."
+        )
+    else:
+        page._serve_qr_note.setText(
+            "<b>LAN QR ready.</b> Click Serve locally to start on 0.0.0.0 and generate a phone QR code."
+        )
+
+
+def sync_serve_theme(page, mode: ThemeMode) -> None:
+    lan = getattr(page, "_serve_lan_check", None)
+    if lan is not None and hasattr(lan, "set_theme_mode"):
+        lan.set_theme_mode(mode)
 
 
 def _on_lan_toggled(page, checked: bool) -> None:
     page._serve_lan_warning.setVisible(bool(checked))
+    _refresh_qr_state(page)
 
 
 def _copy_text(text: str) -> None:
@@ -241,7 +330,6 @@ def start_local_server(
     page._serve_key_edit.setText(api_key)
     payload = build_qr_payload(url, api_key, model_name)
     page._last_qr_payload = payload
-    page._serve_qr_label.setPixmap(render_qr_pixmap(payload, size=104))
     args = custom_cmd if custom_cmd is not None else [
         "-m", "uvicorn", "app:app", "--host", bind_host, "--port", str(port)
     ]
@@ -275,6 +363,7 @@ def _spawn_server_process(page, srv_dir: Path, args: list[str]) -> bool:
     if started:
         page._serve_status_chip.setText("Running")
         page._serve_status_chip.set_variant("success")
+    _refresh_qr_state(page, getattr(page, "_last_qr_payload", None))
     update_serve_buttons(page, getattr(page, "_selected_model", None) is not None)
     return bool(started)
 
@@ -290,6 +379,7 @@ def _append_proc_output(page, proc: QProcess) -> None:
 def _on_proc_finished(page) -> None:
     page._serve_status_chip.setText("Stopped")
     page._serve_status_chip.set_variant("default")
+    _refresh_qr_state(page)
     update_serve_buttons(page, getattr(page, "_selected_model", None) is not None)
 
 
