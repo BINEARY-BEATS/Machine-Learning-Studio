@@ -99,10 +99,10 @@ class AppController:
         if "home" in pages:
             pages["home"].refresh_stats(self, pages)
 
-    def open_project(self, parent, pages=None) -> bool:
+    def open_project(self, parent, pages=None, project_path: Path | None = None) -> bool:
         from ml_studio.gui.project_session import open_project_dialog
 
-        return open_project_dialog(self, parent, pages)
+        return open_project_dialog(self, parent, pages, project_path=project_path)
 
     def save_project(self, parent, pages=None) -> bool:
         from ml_studio.gui.project_session import save_project_dialog

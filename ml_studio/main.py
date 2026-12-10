@@ -77,6 +77,19 @@ def run_selftest() -> int:
     return 0
 
 
+def _startup_project_path(args: list[str]):
+    """Return an existing .mlstudio file path passed cleanly as a positional CLI argument."""
+    from pathlib import Path
+
+    for arg in args:
+        if arg.startswith("-"):
+            continue
+        candidate = Path(arg)
+        if candidate.suffix.lower() == ".mlstudio" and candidate.is_file():
+            return candidate
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if "--serve-api" in args:
@@ -107,9 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName(config.organization)
     app.setWindowIcon(load_app_icon())
 
+    initial_project = _startup_project_path(args)
     container = create_container(config)
     try:
-        window = MainWindow(container)
+        window = MainWindow(container, initial_project=initial_project)
         window.show()
     except Exception as exc:
         QMessageBox.critical(None, "Startup Error", str(exc))

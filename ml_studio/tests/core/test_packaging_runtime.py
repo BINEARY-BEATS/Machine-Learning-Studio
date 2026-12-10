@@ -32,4 +32,20 @@ def test_bundled_data_recipes_and_vendored_api_files_exist():
         assert (PROJECT_ROOT / "ml_studio" / rel_py).exists(), f"Missing {rel_py}"
     assert (PROJECT_ROOT / "packaging" / "ml_studio.spec").exists()
     assert (PROJECT_ROOT / "packaging" / "ml_studio.iss").exists()
+    assert (PROJECT_ROOT / "packaging" / "wizard_banner.bmp").exists()
+    assert (PROJECT_ROOT / "packaging" / "wizard_small.bmp").exists()
     assert (PROJECT_ROOT / "scripts" / "build_release.ps1").exists()
+
+
+def test_startup_project_path_resolution(tmp_path):
+    from ml_studio.main import _startup_project_path
+
+    proj = tmp_path / "demo.mlstudio"
+    proj.write_bytes(b"zip")
+    other = tmp_path / "notes.txt"
+    other.write_text("hi", encoding="utf-8")
+
+    assert _startup_project_path(["--selftest"]) is None
+    assert _startup_project_path([str(other)]) is None
+    assert _startup_project_path([str(proj)]) == proj
+    assert _startup_project_path([str(tmp_path / "missing.mlstudio")]) is None

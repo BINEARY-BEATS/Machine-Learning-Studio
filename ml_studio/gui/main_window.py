@@ -43,7 +43,7 @@ BREADCRUMBS = {item.key: item.label for item in NAV_ITEMS}
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, container: AppContainer):
+    def __init__(self, container: AppContainer, initial_project: Path | None = None):
         super().__init__()
         self.container = container
         ensure_runtime_dirs()
@@ -71,6 +71,8 @@ class MainWindow(QMainWindow):
         self._sync_project_name()
         self._setup_autosave()
         self._navigate("home")
+        if initial_project is not None:
+            QTimer.singleShot(50, lambda p=initial_project: self._open_project(p))
 
     def _build_ui(self) -> None:
         root = QWidget()
@@ -419,9 +421,9 @@ class MainWindow(QMainWindow):
         self._pages["home"].refresh_stats(self.controller, self._pages)
         self._navigate("home")
 
-    def _open_project(self) -> None:
+    def _open_project(self, project_path: Path | None = None) -> None:
         try:
-            if self.controller.open_project(self, self._pages):
+            if self.controller.open_project(self, self._pages, project_path=project_path):
                 self._sync_project_name()
                 if self.controller.current_dataset:
                     self._status.update_from_dataset(self.controller.current_dataset)

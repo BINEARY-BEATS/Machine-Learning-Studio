@@ -12,25 +12,33 @@ from ml_studio.core.pipeline import Pipeline
 logger = get_logger("project_session")
 
 
-def open_project_dialog(controller, parent, pages=None) -> bool:
+def open_project_dialog(
+    controller, parent, pages=None, project_path: Path | None = None
+) -> bool:
     from PyQt6.QtWidgets import QMessageBox
     from ml_studio.core.security import PICKLE_TRUST_WARNING
 
-    path, _ = QFileDialog.getOpenFileName(
-        parent, "Open Project", str(Path.home()), "ML Studio Project (*.mlstudio)"
-    )
-    if not path:
-        return False
+    if project_path is None:
+        chosen, _ = QFileDialog.getOpenFileName(
+            parent, "Open Project", str(Path.home()), "ML Studio Project (*.mlstudio)"
+        )
+        if not chosen:
+            return False
+        path = Path(chosen)
+    else:
+        path = Path(project_path)
+        if not path.exists():
+            raise FileNotFoundError(f"Project file not found: {path}")
     reply = QMessageBox.question(
         parent,
         "Trust project archive",
-        f"{PICKLE_TRUST_WARNING}\n\nOpen '{Path(path).name}'?",
+        f"{PICKLE_TRUST_WARNING}\n\nOpen '{path.name}'?",
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.Yes,
     )
     if reply == QMessageBox.StandardButton.No:
         return False
-    project = controller.container.project_manager.open_project(Path(path))
+    project = controller.container.project_manager.open_project(path)
     controller.bind_registry_to_project()
     if pages is not None:
         hydrate_from_project(controller, project, pages)
