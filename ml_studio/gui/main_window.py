@@ -17,8 +17,9 @@ from PyQt6.QtWidgets import (
 )
 
 from ml_studio.app.container import AppContainer
+from ml_studio.app.icon_provider import load_app_icon
 from ml_studio.app.logger import get_logger
-from ml_studio.app.paths import ensure_runtime_dirs
+from ml_studio.app.paths import IS_FROZEN, ensure_runtime_dirs
 from ml_studio.app.theme import ThemeMode, apply_theme, write_theme_files
 from ml_studio.gui.app_controller import AppController
 from ml_studio.gui.dialogs.import_preview import ImportPreviewDialog
@@ -46,7 +47,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.container = container
         ensure_runtime_dirs()
-        write_theme_files()
+        if not IS_FROZEN:
+            write_theme_files()
         self.controller = AppController(container)
         self._theme = ThemeMode.DARK
         self._current_page = "home"
@@ -54,6 +56,7 @@ class MainWindow(QMainWindow):
         self._stay_on_home_after_load = False
 
         self.setWindowTitle("Machine Learning Studio")
+        self.setWindowIcon(load_app_icon())
         self.setMinimumSize(900, 600)
         self.resize(1400, 900)
         self._build_ui()

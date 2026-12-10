@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ml_studio.app.theme import ThemeMode, color_token
-from ml_studio.core.recipes import get_available_recipes
+from ml_studio.core.recipes import RECIPES_DIR, get_available_recipes
 from ml_studio.core.schema import ColumnKind, ColumnSchema
 from ml_studio.transforms.registry import list_all
 
@@ -32,7 +32,7 @@ _CATEGORY_MAP: dict[str, str] | None = None
 def _recipe_summary(name: str) -> str:
     if name in _RECIPE_SUMMARIES:
         return _RECIPE_SUMMARIES[name]
-    path = pathlib.Path("recipes") / f"{name}.yaml"
+    path = RECIPES_DIR / f"{name}.yaml"
     if path.exists():
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if data.get("description"):

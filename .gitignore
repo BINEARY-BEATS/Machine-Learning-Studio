@@ -58,6 +58,7 @@ MagicMock/
 
 # Scratch / generated reports & text dumps
 *.txt
+!packaging/*.txt
 *.pdf
 logs/
 *.zip

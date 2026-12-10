@@ -55,3 +55,19 @@ def themed_icon(name: str, mode_value: str, token: str = "text_muted", size: int
 
     mode = ThemeMode(mode_value)
     return tinted_icon(name, color_token(mode, token), size)
+
+
+def load_app_icon() -> QIcon:
+    """Return a multi-resolution application icon for Windows titlebars and taskbar."""
+    ico = ICONS_DIR / "app_icon.ico"
+    png = ICONS_DIR / "app_icon.png"
+    icon = QIcon(str(ico)) if ico.exists() else QIcon()
+    if png.exists():
+        base = QPixmap(str(png))
+        if not base.isNull():
+            for sz in (16, 24, 32, 48, 64, 128, 256):
+                scaled = base.scaled(
+                    sz, sz, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+                )
+                icon.addPixmap(scaled)
+    return icon

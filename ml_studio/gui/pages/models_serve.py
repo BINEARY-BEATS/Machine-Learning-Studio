@@ -330,9 +330,12 @@ def start_local_server(
     page._serve_key_edit.setText(api_key)
     payload = build_qr_payload(url, api_key, model_name)
     page._last_qr_payload = payload
-    args = custom_cmd if custom_cmd is not None else [
-        "-m", "uvicorn", "app:app", "--host", bind_host, "--port", str(port)
-    ]
+    if custom_cmd is not None:
+        args = custom_cmd
+    elif getattr(sys, "frozen", False):
+        args = ["--serve-api", "--dir", str(srv_dir), "--host", bind_host, "--port", str(port)]
+    else:
+        args = ["-m", "uvicorn", "app:app", "--host", bind_host, "--port", str(port)]
     return _spawn_server_process(page, srv_dir, args)
 
 

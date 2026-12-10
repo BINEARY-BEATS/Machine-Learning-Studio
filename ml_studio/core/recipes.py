@@ -1,13 +1,9 @@
 """Pipeline Recipe engine."""
 
 import yaml
-from pathlib import Path
+from ml_studio.app.paths import RECIPES_DIR
 from ml_studio.core.pipeline import Pipeline
 from ml_studio.transforms.registry import get as get_transform
-
-
-# Define the default recipes directory
-RECIPES_DIR = Path(__file__).parent.parent.parent / "recipes"
 
 
 def get_available_recipes() -> list[str]:

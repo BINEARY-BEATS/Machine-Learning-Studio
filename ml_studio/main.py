@@ -1,20 +1,54 @@
-"""Application entry point (including --selftest CI smoke test)."""
+"""Application entry point (GUI, --selftest smoke test, and frozen --serve-api runner)."""
 
 from __future__ import annotations
 
 import os
 import sys
-from pathlib import Path
+
+
+def _set_windows_app_id() -> None:
+    """Bind Windows taskbar grouping and custom icon before constructing QApplication."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MLStudio.Desktop.2")
+    except Exception:
+        pass
+
+
+def _parse_flag(args: list[str], flag: str, default: str) -> str:
+    if flag in args:
+        idx = args.index(flag)
+        if idx + 1 < len(args):
+            return args[idx + 1]
+    return default
+
+
+def _run_serve_api(args: list[str]) -> int:
+    """Run exported FastAPI app inside frozen builds without spawning a second GUI window."""
+    import uvicorn
+
+    srv_dir = _parse_flag(args, "--dir", os.getcwd())
+    host = _parse_flag(args, "--host", "127.0.0.1")
+    port = int(_parse_flag(args, "--port", "8000"))
+    os.chdir(srv_dir)
+    if srv_dir not in sys.path:
+        sys.path.insert(0, srv_dir)
+    uvicorn.run("app:app", host=host, port=port, log_level="info")
+    return 0
 
 
 def run_selftest() -> int:
-    """Build MainWindow offscreen, load examples/sales_demo.csv, train a quick model, exit 0."""
+    """Build MainWindow offscreen, load sales_demo.csv, train a quick model, exit 0."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt6.QtWidgets import QApplication
 
     from ml_studio.app.config import enable_pandas_copy_on_write, validate_startup_dependencies
     from ml_studio.app.container import create_container
-    from ml_studio.app.paths import ensure_runtime_dirs
+    from ml_studio.app.icon_provider import load_app_icon
+    from ml_studio.app.paths import EXAMPLES_DIR, ensure_runtime_dirs
     from ml_studio.core.ingestion import load_dataset_from_path
     from ml_studio.core.training.task import TaskType
     from ml_studio.core.training.trainer import Trainer, TrainingConfig
@@ -24,10 +58,9 @@ def run_selftest() -> int:
     config = validate_startup_dependencies()
     enable_pandas_copy_on_write()
     app = QApplication.instance() or QApplication(["ml-studio", "--selftest"])
-    container = create_container(config)
-    window = MainWindow(container)
-
-    demo_csv = Path(__file__).resolve().parents[1] / "examples" / "sales_demo.csv"
+    app.setWindowIcon(load_app_icon())
+    window = MainWindow(create_container(config))
+    demo_csv = EXAMPLES_DIR / "sales_demo.csv"
     if not demo_csv.exists():
         from scripts.make_demo_data import generate_sales_demo
 
@@ -35,15 +68,10 @@ def run_selftest() -> int:
     dataset = load_dataset_from_path(demo_csv, name="sales_demo")
     window._on_dataset_loaded(dataset)
     cfg = TrainingConfig(
-        task=TaskType.REGRESSION,
-        model_id="ridge",
-        target_column="sales",
-        feature_columns=["promotion", "is_holiday"],
-        test_size=0.2,
-        cv_splits=3,
+        task=TaskType.REGRESSION, model_id="ridge", target_column="sales",
+        feature_columns=["promotion", "is_holiday"], test_size=0.2, cv_splits=3,
     )
-    res = Trainer().train(dataset.dataframe, cfg)
-    window._pages["evaluate"].add_run(res, "Ridge", dataset.name)
+    window._pages["evaluate"].add_run(Trainer().train(dataset.dataframe, cfg), "Ridge", dataset.name)
     window.close()
     del app
     return 0
@@ -51,6 +79,8 @@ def run_selftest() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if "--serve-api" in args:
+        return _run_serve_api(args)
     if "--selftest" in args:
         return run_selftest()
 
@@ -58,11 +88,13 @@ def main(argv: list[str] | None = None) -> int:
 
     from ml_studio.app.config import enable_pandas_copy_on_write, validate_startup_dependencies
     from ml_studio.app.container import create_container
+    from ml_studio.app.icon_provider import load_app_icon
     from ml_studio.app.logger import setup_logging
     from ml_studio.app.paths import LOGS_DIR, ensure_runtime_dirs
     from ml_studio.app.runtime_quiet import silence_ml_console_noise
     from ml_studio.gui.main_window import MainWindow
 
+    _set_windows_app_id()
     silence_ml_console_noise()
     ensure_runtime_dirs()
     config = validate_startup_dependencies()
@@ -73,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName(config.app_name)
     app.setApplicationVersion(config.app_version)
     app.setOrganizationName(config.organization)
+    app.setWindowIcon(load_app_icon())
 
     container = create_container(config)
     try:

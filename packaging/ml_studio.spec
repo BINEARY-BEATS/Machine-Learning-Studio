@@ -3,50 +3,76 @@
 
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import ml_studio
+from ml_studio.core.serving.export_api import _VENDORED_FILES
 
 VERSION = ml_studio.__version__
-ICON_PATH = ROOT / "assets" / "icons" / "ai.ico"
+ICON_PATH = ROOT / "ml_studio" / "assets" / "icons" / "app_icon.ico"
+VERSION_FILE = ROOT / "packaging" / "file_version_info.txt"
+
+if not ICON_PATH.exists():
+    raise FileNotFoundError(f"Missing application icon: {ICON_PATH}")
 
 datas = [
     (str(ROOT / "ml_studio" / "assets"), "ml_studio/assets"),
     (str(ROOT / "ml_studio" / "core" / "serving" / "templates"), "ml_studio/core/serving/templates"),
+    (str(ROOT / "ml_studio" / "transforms"), "ml_studio/transforms"),
     (str(ROOT / "recipes"), "recipes"),
     (str(ROOT / "examples"), "examples"),
-    (str(ROOT / "data" / "california_housing.csv"), "data"),
+    (str(ROOT / "data"), "data"),
 ]
-binaries = []
 
+# Keep source .py files needed by export_api._vendor_minimal_runtime available inside _MEIPASS
+for rel_py in _VENDORED_FILES:
+    src_py = ROOT / "ml_studio" / rel_py
+    if src_py.exists():
+        dst_dir = str((Path("ml_studio") / rel_py).parent).replace("\\", "/")
+        datas.append((str(src_py), dst_dir))
+
+binaries = []
 hiddenimports = [
-    "sklearn",
-    "sklearn.ensemble",
-    "sklearn.linear_model",
-    "sklearn.tree",
-    "sklearn.neighbors",
-    "sklearn.svm",
-    "sklearn.cluster",
-    "sklearn.mixture",
-    "sklearn.naive_bayes",
-    "sklearn.neural_network",
-    "scipy",
-    "scipy.stats",
-    "scipy.special",
+    "ml_studio.main",
     "pandas",
     "pyarrow",
     "pyarrow.parquet",
-    "statsmodels",
     "sqlalchemy",
     "yaml",
     "pyqtgraph",
+    "PIL",
+    "keyring",
+    "keyring.backends.Windows",
+    "win32ctypes",
+    "httpx",
+    "chardet",
+    "openpyxl",
+    "fsspec",
 ]
 
-for _pkg in ("xgboost", "lightgbm"):
+for _sub_pkg in (
+    "sklearn",
+    "scipy",
+    "statsmodels",
+    "fastapi",
+    "uvicorn",
+    "starlette",
+    "pydantic",
+    "anyio",
+    "optuna",
+    "imblearn",
+    "matplotlib",
+):
+    try:
+        hiddenimports += collect_submodules(_sub_pkg)
+    except Exception:
+        pass
+
+for _pkg in ("xgboost", "lightgbm", "shap", "reportlab", "qrcode", "holidays", "pydantic_core"):
     try:
         _d, _b, _h = collect_all(_pkg)
         datas += _d
@@ -54,6 +80,7 @@ for _pkg in ("xgboost", "lightgbm"):
         hiddenimports += _h
     except Exception:
         pass
+
 try:
     import xgboost as _xgb
     _xgb_lib = Path(_xgb.__file__).resolve().parent / "lib"
@@ -68,11 +95,11 @@ a = Analysis(
     pathex=[str(ROOT)],
     binaries=binaries,
     datas=datas,
-    hiddenimports=hiddenimports,
+    hiddenimports=list(dict.fromkeys(hiddenimports)),
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter"],
+    excludes=["tkinter", "_tkinter", "pytest", "pytest_qt", "IPython", "notebook", "jupyter"],
     noarchive=False,
 )
 
@@ -87,9 +114,10 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
-    icon=str(ICON_PATH) if ICON_PATH.exists() else None,
+    icon=str(ICON_PATH),
+    version=str(VERSION_FILE) if VERSION_FILE.exists() else None,
 )
 
 coll = COLLECT(
@@ -97,7 +125,7 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name=f"MLStudio-{VERSION}",
 )
